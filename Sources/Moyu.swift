@@ -64,6 +64,10 @@ struct Main: View {
   @AppStorage("batch") var batch = 5
   @AppStorage("corner") var corner = 0
   @AppStorage("collapse") var collapse = true
+  @State var typed = ""
+  @FocusState var writing: Bool
+  @State var detail: WordInfo?
+  var spelling: Bool { shelf.active == "spell" || shelf.active == "listen" }
   @State var strip = false
   @State var hovering = false
   @State var offerFree = false
@@ -86,7 +90,7 @@ struct Main: View {
   func title(_ key: String) -> String {
     [
       "daily": "日常学习", "short": "摸鱼一分钟", "quiz": "选择题", "list2": "错词本", "list3": "收藏夹",
-      "retry": "再练错词",
+      "retry": "再练错词", "spell": "拼写练习", "listen": "听写练习",
     ][key] ?? "练习"
   }
   func position() {
@@ -117,7 +121,8 @@ struct Main: View {
     case .quick: quick(true)
     case .small, .strip:
       if request == .strip
-        && ((page == 6 && round.quiz) || (page != 6 && shelf.unfinished.first == "quiz"))
+        && ((page == 6 && round.quiz)
+          || (page != 6 && ["quiz", "spell", "listen"].contains(shelf.unfinished.first ?? "")))
       {
         quick(true)
         guard !offerFree else { return }
@@ -197,6 +202,7 @@ struct Main: View {
     speech.stopSpeaking(at: .immediate)
     now = Date()
     filter = ""
+    typed = ""
     page = p
     if p != 6 {
       mini = false
@@ -222,6 +228,8 @@ struct Main: View {
     guard remaining > 0, !round.quiz || round.pick != nil else { return }
     var r = round
     r.index += 1
+    typed = ""
+    r.answer = nil
     r.pick = nil
     r.revealed = false
     update(r)
@@ -234,6 +242,7 @@ struct Main: View {
     profile.record(current, ok: ok, now: now)
     var r = round
     if !ok { r.missed.append(current) }
+    if spelling { r.answer = typed }
     r.pick = pick
     update(r)
     if pick == nil { next() }
@@ -253,6 +262,10 @@ struct Main: View {
           handle(desktop.command)
         }
       )
+      .sheet(item: $detail) { info in
+        WordSheet(
+          info: info, play: { pronounce(info.word) }, stop: { speech.stopSpeaking(at: .immediate) })
+      }
       .onChange(of: desktop.command) { _, v in handle(v) }
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)) {
         desktop.moved($0)
@@ -290,7 +303,7 @@ struct Main: View {
             if page == 6 {
               Button("暂停") { navigate(0) }.keyboardShortcut(.cancelAction)
               Spacer()
-              Text(round.quiz ? "选择题测试" : "闪卡练习").fontWeight(.medium)
+              Text(round.quiz ? title(shelf.active) : "闪卡练习").fontWeight(.medium)
             } else {
               Text(page == 7 ? "本轮完成" : "学习   /   " + pages[page]).foregroundStyle(.secondary)
             }
@@ -417,8 +430,21 @@ struct Main: View {
         tile("摸鱼一分钟", sprint.isEmpty ? "自由练习" : "快速回忆 \(sprint.count) 个词", "bolt", mint) {
           quick(false)
         }
-        tile("选择题测试", "看释义，选单词", "list.clipboard", orange) {
-          start("quiz", Array(words.indices.shuffled().prefix(batch)), true)
+        ForEach(["quiz", "spell", "listen"], id: \.self) { key in
+          Button {
+            start(key, Array(words.indices.shuffled().prefix(batch)), true)
+          } label: {
+            VStack(spacing: 9) {
+              Image(
+                systemName: key == "quiz"
+                  ? "list.clipboard" : key == "spell" ? "keyboard" : "headphones"
+              ).font(.title2).foregroundStyle(key == "quiz" ? orange : mint)
+              Text(title(key)).font(.headline)
+            }.frame(width: 116, height: 86).background(
+              .background, in: RoundedRectangle(cornerRadius: 18)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
+          }.buttonStyle(.plain)
         }
       }
       HStack {
@@ -463,6 +489,9 @@ struct Main: View {
         Text("\(books[book])   ·   \(round.index+1) / \(round.ids.count)").foregroundStyle(
           .secondary)
         Spacer()
+        if round.quiz ? round.pick != nil : round.revealed {
+          Button("详情") { showWord(current) }.buttonStyle(.plain)
+        }
         Button {
           if shelf.saved.contains(current) {
             profile.shelves[book].saved.remove(current)
@@ -478,7 +507,9 @@ struct Main: View {
       }
       ProgressView(value: Double(round.index + 1) / Double(round.ids.count)).tint(mint)
       Spacer(minLength: 2)
-      if round.quiz {
+      if spelling {
+        typingPractice.id(round.index)
+      } else if round.quiz {
         ScrollView { Text(w.zh).font(.title2.bold()) }.frame(height: mini ? 65 : 105)
         ForEach(0..<4, id: \.self) { i in
           let id = round.choices(count: words.count)[i]
@@ -508,11 +539,7 @@ struct Main: View {
         HStack {
           if !w.phon.isEmpty { Text("/" + w.phon + "/").lineLimit(1).foregroundStyle(.secondary) }
           Button {
-            speech.stopSpeaking(at: .immediate)
-            let u = AVSpeechUtterance(string: w.en)
-            u.voice = AVSpeechSynthesisVoice(
-              language: books[book].contains("日") ? "ja-JP" : "en-US")
-            speech.speak(u)
+            pronounce(w)
           } label: {
             Image(systemName: "speaker.wave.2")
           }.buttonStyle(.plain).help("朗读单词")
@@ -623,6 +650,7 @@ struct Main: View {
                 Text(words[i].en).font(.title2)
                 Text(words[i].zh).foregroundStyle(.secondary)
                 Spacer()
+                Button("详情") { showWord(i) }
                 Button("移出") {
                   if page == 2 {
                     profile.shelves[book].wrong.remove(i)
@@ -640,6 +668,7 @@ struct Main: View {
             ActionStyle())
         }
       case 4:
+        Heatmap(today: today, days: profile.days)
         Text("近七天   ·   今日已学 \(total) 词").font(.title2)
         HStack(alignment: .bottom, spacing: 18) {
           ForEach(0..<7, id: \.self) { i in
@@ -647,11 +676,11 @@ struct Main: View {
             VStack {
               Text("\(n)")
               RoundedRectangle(cornerRadius: 8).fill(i == 6 ? teal : mint.opacity(0.55)).frame(
-                height: 180 * CGFloat(n) / CGFloat(max(1, weekly.max() ?? 1)))
+                height: 96 * CGFloat(n) / CGFloat(max(1, weekly.max() ?? 1)))
               Text(i == 6 ? "今天" : "\(6-i) 天前")
             }
           }
-        }.frame(height: 275, alignment: .bottom)
+        }.frame(height: 150, alignment: .bottom)
         Text("今日已答 \(stats.attempts) 题，答对 \(stats.correct) 题　·　正确率 \(stats.accuracy)")
         if weekly.allSatisfy({ $0 == 0 }) { Text("近七天还没有学习记录").foregroundStyle(.secondary) }
       default:
@@ -662,6 +691,7 @@ struct Main: View {
               Text("浅色").tag(1)
               Text("深色").tag(2)
             }.pickerStyle(.segmented)
+            planControls
             Stepper("每日新词   \(goal)", value: $profile.goal, in: 0...100, step: 5)
             Picker("每组词数", selection: $batch) {
               ForEach([3, 5, 10], id: \.self) { n in Text("\(n) 词").tag(n) }
@@ -689,11 +719,182 @@ struct Main: View {
               Button("查看备份目录") { NSWorkspace.shared.open(Store.directory) }
               Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
-            Text("Moyu 1.2 · 学习记录保存在本机").foregroundStyle(.secondary)
+            Text("Moyu 1.3 · 学习记录保存在本机").foregroundStyle(.secondary)
           }.padding(4)
         }.onAppear { desktop.refreshLogin() }
       }
       Spacer()
     }.padding(.top, 22)
+  }
+}
+
+struct WordInfo: Identifiable {
+  let id: Int
+  let word: Word
+  let memory: Memory?
+}
+struct WordSheet: View {
+  let info: WordInfo
+  let play: () -> Void
+  let stop: () -> Void
+  @Environment(\.dismiss) var dismiss
+  var body: some View {
+    let w = info.word
+    VStack(alignment: .leading, spacing: 18) {
+      HStack {
+        Text("单词详情").font(.headline)
+        Spacer()
+        Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          HStack {
+            Text(w.en).font(.system(size: 36, weight: .medium, design: .serif))
+            Button(action: play) { Image(systemName: "speaker.wave.2") }.help("朗读单词")
+          }
+          if !w.phon.isEmpty { Text(w.phon).foregroundStyle(.secondary) }
+          Text(w.zh).font(.title3.bold())
+          Divider()
+          if !w.sample.isEmpty { Text(w.sample).font(.title3) }
+          if !w.translation.isEmpty { Text(w.translation).foregroundStyle(.secondary) }
+        }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if let m = info.memory {
+        Label(
+          "下次复习  " + m.due.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
+      } else {
+        Text("尚未安排复习").foregroundStyle(.secondary)
+      }
+    }.padding(24).frame(width: 400, height: 360).onDisappear(perform: stop)
+  }
+}
+
+extension Main {
+  func pronounce(_ word: Word) {
+    speech.stopSpeaking(at: .immediate)
+    let u = AVSpeechUtterance(string: word.en)
+    let japanese =
+      (10...11).contains(book)
+      || word.en.unicodeScalars.contains { (0x3040...0x30ff).contains($0.value) }
+    u.voice = AVSpeechSynthesisVoice(language: japanese ? "ja-JP" : "en-US")
+    speech.speak(u)
+  }
+  func showWord(_ id: Int) { detail = WordInfo(id: id, word: words[id], memory: shelf.memory[id]) }
+  func submitSpelling() {
+    guard spelling, round.pick == nil else { return }
+    let ok = words[current].accepts(typed)
+    rate(ok, ok ? current : -1)
+  }
+  var typingPractice: some View {
+    let w = words[current]
+    let listening = shelf.active == "listen"
+    return VStack(spacing: mini ? 10 : 20) {
+      if listening {
+        Button {
+          pronounce(w)
+        } label: {
+          Label("播放单词", systemImage: "waveform").font(.title2).padding(7)
+        }.buttonStyle(.borderedProminent).tint(teal).foregroundStyle(.white).keyboardShortcut(
+          "r", modifiers: .command)
+        if round.pick == nil { Text("⌘R 重听").foregroundStyle(.secondary) }
+      } else {
+        ScrollView { Text(w.zh).font(.title2.bold()) }.frame(height: mini ? 50 : 85)
+      }
+      if let pick = round.pick {
+        Label(
+          pick == current ? "回答正确" : "再记一次",
+          systemImage: pick == current ? "checkmark.circle.fill" : "xmark.circle"
+        )
+        .foregroundStyle(pick == current ? mint : orange)
+        ScrollView {
+          Text(w.en).font(.title.bold()).textSelection(.enabled)
+          if listening { Text(w.zh) }
+          if pick != current, let answer = round.answer, !answer.isEmpty {
+            Text("你的答案  " + answer).foregroundStyle(.secondary)
+          }
+        }.frame(height: mini ? 85 : 120)
+        Button("继续") { next() }.buttonStyle(ActionStyle()).keyboardShortcut(.defaultAction)
+      } else {
+        TextField(listening ? "输入听到的单词" : "根据释义拼写单词", text: $typed)
+          .font(.title2).textFieldStyle(.roundedBorder).focused($writing)
+          .autocorrectionDisabled().onSubmit { if !typed.isEmpty { submitSpelling() } }
+          .onAppear { writing = true }
+        HStack {
+          Button("不会") {
+            typed = ""
+            submitSpelling()
+          }.buttonStyle(ActionStyle(filled: false))
+          Button("提交") { submitSpelling() }.buttonStyle(ActionStyle()).disabled(
+            typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+      }
+    }.frame(maxWidth: 500).frame(maxHeight: .infinity)
+  }
+  var planControls: some View {
+    let pace = profile.pace ?? .standard
+    return VStack(alignment: .leading, spacing: 10) {
+      Picker(
+        "复习节奏", selection: Binding(get: { profile.pace ?? .standard }, set: { profile.pace = $0 })
+      ) {
+        ForEach(Pace.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented)
+      Text("答对后间隔 " + pace.days.map(String.init).joined(separator: "、") + " 天，已安排的复习时间不变。")
+        .foregroundStyle(.secondary)
+      Picker(
+        "答错后重练",
+        selection: Binding(get: { profile.retryMinutes ?? 10 }, set: { profile.retryMinutes = $0 })
+      ) {
+        ForEach([5, 10, 20, 30], id: \.self) { Text("\($0) 分钟").tag($0) }
+      }
+    }
+  }
+}
+struct Heatmap: View {
+  let today: Date
+  let days: [Date: Day]
+  @State private var selected: Date?
+  func shade(_ n: Int) -> Color {
+    if n == 0 { return .secondary.opacity(0.13) }
+    return n >= 30 ? teal : mint.opacity(n >= 15 ? 1 : n >= 5 ? 0.68 : 0.35)
+  }
+  var body: some View {
+    let date = selected ?? today
+    let day = days[date] ?? Day()
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Text("近 16 周 · 每列 7 天").font(.headline)
+        Spacer()
+        Text("少")
+        ForEach([0, 1, 5, 15, 30], id: \.self) { n in
+          RoundedRectangle(cornerRadius: 3).fill(shade(n)).frame(width: 12, height: 12)
+        }
+        Text("多")
+      }
+      HStack(spacing: 6) {
+        ForEach(0..<16, id: \.self) { column in
+          VStack(spacing: 5) {
+            ForEach(0..<7, id: \.self) { row in
+              let d =
+                Calendar.current.date(byAdding: .day, value: column * 7 + row - 111, to: today)
+                ?? today
+              let n = days[d]?.seen.count ?? 0
+              let hint = d.formatted(date: .abbreviated, time: .omitted) + " · \(n) 词"
+              Button {
+                selected = d
+              } label: {
+                RoundedRectangle(cornerRadius: 4).fill(shade(n)).frame(height: 15)
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 4).stroke(
+                      date == d ? Color.primary : Color.clear, lineWidth: 1.5))
+              }.buttonStyle(.plain).help(hint).accessibilityLabel(hint)
+            }
+          }
+        }
+      }
+      Text(
+        date.formatted(date: .abbreviated, time: .omitted)
+          + "   ·   已学 \(day.seen.count) 词   ·   答题 \(day.attempts) 次   ·   正确率 " + day.accuracy
+      ).foregroundStyle(.secondary)
+    }
   }
 }

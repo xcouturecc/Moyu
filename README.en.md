@@ -18,7 +18,7 @@ The app interface is in Simplified Chinese.
 2. Open 今天 (Today) and choose a batch size of 3, 5 or 10 in Settings. Due reviews come first. You can also start a short session or a multiple-choice quiz.
 3. Recall the meaning, then press Space to reveal the definition and example. Click the speaker to hear the word. Press ⇧⌘M for the mini window. Settings lets you adjust its opacity and keep it on top.
 
-Due mistakes come first. Correct answers during early practice count toward accuracy without postponing the next review. Missed words go into the mistakes list and become due again after 10 minutes. Consecutive correct answers extend the review interval to 1, 3, 7, 14, 30 and 60 days. You can keep practicing after reaching your goal. New words from extra practice count toward the daily total. You can search and practice both mistakes and favorites.
+Due mistakes come first. Correct answers during early practice count toward accuracy without postponing the next review. Missed words go into the mistakes list and become due again after 10 minutes by default. On the standard schedule, consecutive correct answers extend the review interval to 1, 3, 7, 14, 30 and 60 days. You can keep practicing after reaching your goal. New words from extra practice count toward the daily total. You can search and practice both mistakes and favorites.
 
 | Action | Shortcut |
 |---|---|
@@ -29,6 +29,12 @@ Due mistakes come first. Correct answers during early practice count toward accu
 | Toggle mini window | ⇧⌘M |
 | Hide Moyu | ⌘H |
 | Quit | ⌘Q |
+
+## Spelling, dictation and review schedules
+
+Choose 拼写练习 to spell from a definition or 听写练习 to type what you hear. Click Play or press ⌘R for system speech. Press Return to submit. Case and extra spaces are ignored. 不会 marks a mistake. Open 详情 after answering or revealing a card, or from favorites and mistakes.
+
+足迹 covers the last 112 days in seven-day columns. Today is at the bottom right. Select a day to see its totals and accuracy. In 设置 choose intensive (1, 2, 4, 7, 14, 30 days), standard (1, 3, 7, 14, 30, 60) or relaxed (2, 5, 10, 20, 40, 90). Retry delays are 5, 10, 20 or 30 minutes. Changes leave existing due dates intact.
 
 ## Study between tasks
 

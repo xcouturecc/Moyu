@@ -56,6 +56,31 @@ import Foundation
     stats.record(0, ok: false, now: now)
     stats.record(0, ok: true, now: now)
     let day = stats.days.values.first!
+    let phrase = Word(en: "It's fine", phon: "", zh: "没关系", sample: "", translation: "")
+    precondition(
+      phrase.accepts("  IT’S   Fine ") && !phrase.accepts("its fine") && !phrase.accepts(""))
+    precondition(old.pace == nil && old.retryMinutes == nil)
+    for pace in Pace.allCases {
+      var trial = Profile()
+      trial.pace = pace
+      trial.retryMinutes = 20
+      trial.record(0, ok: false, now: now)
+      var date = trial.shelves[0].memory[0]!.due
+      precondition(date.timeIntervalSince(now) == 1200)
+      for interval in pace.days {
+        trial.record(0, ok: true, now: date)
+        let expected = Calendar.current.date(
+          byAdding: .day, value: interval, to: Calendar.current.startOfDay(for: date))
+        date = trial.shelves[0].memory[0]!.due
+        precondition(date == expected)
+      }
+      trial.shelves[0].activate("spell", ids: [0, 1], quiz: true)
+      trial.shelves[0].rounds["spell"]?.answer = "example"
+      trial.shelves[0].rounds["spell"]?.pick = -1
+      try JSONEncoder().encode(trial).write(to: tmp)
+      let verified = try Profile.read(tmp, counts: decks.map { $0.count })
+      precondition(verified == trial)
+    }
     let csv = tmp.appendingPathExtension("csv")
     let json = tmp.appendingPathExtension("json")
     defer { for file in [csv, json] { try? FileManager.default.removeItem(at: file) } }

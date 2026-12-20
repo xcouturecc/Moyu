@@ -4,6 +4,27 @@ import SQLite3
 struct Word: Codable, Equatable {
   let en, phon, zh, sample, translation: String
 }
+extension Word {
+  func accepts(_ answer: String) -> Bool {
+    func clean(_ s: String) -> String {
+      s.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
+        .replacingOccurrences(of: "’", with: "'")
+    }
+    return !clean(answer).isEmpty && clean(answer) == clean(en)
+  }
+}
+enum Pace: String, Codable, CaseIterable {
+  case intensive = "加强"
+  case standard = "标准"
+  case relaxed = "舒缓"
+  var days: [Int] {
+    switch self {
+    case .intensive: return [1, 2, 4, 7, 14, 30]
+    case .standard: return [1, 3, 7, 14, 30, 60]
+    case .relaxed: return [2, 5, 10, 20, 40, 90]
+    }
+  }
+}
 struct Deck: Codable, Equatable {
   var name: String
   let words: [Word]
@@ -64,6 +85,7 @@ enum Failure: String, LocalizedError {
 struct Round: Codable, Equatable {
   var ids: [Int]
   var quiz = false, index = 0, revealed = false, pick: Int? = nil
+  var answer: String?
   var missed = [Int]()
   var seed = Int.random(in: 0..<10000)
   func choices(count: Int) -> [Int] {
@@ -122,7 +144,7 @@ struct Shelf: Codable, Equatable {
     var ids = Array(due.prefix(3))
     let fresh = (0..<count).lazy.filter { memory[$0] == nil && !reserved.contains($0) }
     ids += fresh.prefix(min(3 - ids.count, max(0, allowance)))
-    // Extra practice must not push a forgotten word past its ten-minute wait.
+    // Extra practice must not push a forgotten word past its scheduled review.
     let other = available.filter { $0.value.due > now && $0.value.step >= 0 }.sorted {
       $0.value.due < $1.value.due
     }
@@ -159,6 +181,8 @@ struct Profile: Codable, Equatable {
   var custom = [Deck]()
   var shelves = Library.catalog.map { _ in Shelf() }
   var days = [Date: Day]()
+  var pace: Pace?
+  var retryMinutes: Int?
   var pinned = false
   var opacity = 1.0
   mutating func removeDeck(_ index: Int) {
@@ -183,12 +207,12 @@ struct Profile: Codable, Equatable {
     // Practice before the scheduled review counts towards accuracy only.
     days[day] = d
     if ok, let previous, previous.due > now { return }
-    let intervals = [1, 3, 7, 14, 30, 60]
+    let intervals = (pace ?? .standard).days
     let step = ok ? min((previous?.step ?? -1) + 1, intervals.count - 1) : -1
     let due =
       ok
       ? Calendar.current.date(byAdding: .day, value: intervals[step], to: day)!
-      : now.addingTimeInterval(600)
+      : now.addingTimeInterval(Double(retryMinutes ?? 10) * 60)
     shelves[book].memory[id] = Memory(step: step, due: due)
   }
   static func read(_ url: URL, counts: [Int]) throws -> Profile {
@@ -196,7 +220,8 @@ struct Profile: Codable, Equatable {
     let data = try Data(contentsOf: url)
     do { p = try JSONDecoder().decode(Profile.self, from: data) } catch { throw Failure.backup }
     let sizes = counts + p.custom.map { $0.words.count }
-    guard (1...2).contains(p.version), sizes.count == p.shelves.count,
+    guard [5, 10, 20, 30].contains(p.retryMinutes ?? 10), (1...2).contains(p.version),
+      sizes.count == p.shelves.count,
       sizes.indices.contains(p.book),
       (0...100).contains(p.goal), (0...2).contains(p.style), (0.5...1).contains(p.opacity)
     else { throw Failure.backup }

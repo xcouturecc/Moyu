@@ -1,14 +1,15 @@
-## Moyu for macOS 1.2
+## Moyu for macOS 1.3
 
-- 在「词库」搜索词书，导入前预览前五个词条。支持 CSV、TSV、TXT 和单本 JSON 词书，点「…」导出 CSV 或 JSON。
-- 自定义词书可重命名和删除。删除后保留历史学习统计，其他词书的进度不受影响。
-- 到期错词优先。提前答对会计入正确率，原定复习时间保持不变。
-- 首次升级 1.0 或 1.1 数据、删除词书和恢复整库前，自动在本机保存副本。可从「设置 → 查看备份目录」找到。旧版应用无法直接读取 1.2 数据，降级前请保留升级前的副本。
+- 在「今天」选择拼写或听写。按回车提交，答错自动加入错词本。听写点播放才发声，支持 ⌘R 重听。
+- 翻开闪卡或答题后点「详情」，查看音标、释义、例句及下次复习时间。也可从收藏夹和错词本打开。
+- 「足迹」新增近 16 周热力图，点击日期查看当天学习量、答题数和正确率。
+- 「设置」可选加强、标准、舒缓三种节奏，并可设置答错后 5、10、20 或 30 分钟重练。升级保留已有排期。
 
 ## English
 
-Search decks, preview imports and manage custom decks. Import CSV, TSV, TXT or single-deck JSON and export CSV or JSON. Due mistakes come first. Correct answers during early practice leave the next review date unchanged.
-
-Moyu saves a local copy before upgrading 1.0 or 1.1 data, deleting a deck or restoring a backup. Keep the pre-upgrade copy if you plan to downgrade. Older builds cannot read the new profile format.
+- Spell from a definition or listen and type. Press Return to submit. Audio plays on demand with ⌘R for replay.
+- Open word details after answering, after revealing a card or from favorites and mistakes.
+- Select a day in the 16-week activity map to inspect practice counts and accuracy.
+- Choose one of three review schedules and a retry delay of 5, 10, 20 or 30 minutes. Existing due dates stay unchanged.
 
 macOS 14+ · Apple Silicon / Intel · Ad hoc signed, not notarized · 未经 Apple 公证
