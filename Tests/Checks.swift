@@ -56,6 +56,66 @@ import Foundation
     stats.record(0, ok: false, now: now)
     stats.record(0, ok: true, now: now)
     let day = stats.days.values.first!
+    let csv = tmp.appendingPathExtension("csv")
+    let json = tmp.appendingPathExtension("json")
+    defer { for file in [csv, json] { try? FileManager.default.removeItem(at: file) } }
+    let fixture =
+      "\u{feff}word,meaning,phonetic,example,translation\r\na,甲,,\"say \"\"hello\"\",\r\nagain\",\r\nb,乙\r\nc,丙\r\nd,丁\r\na,重复"
+    try Data(fixture.utf8).write(to: csv)
+    let deck = try Library.imported(csv)
+    precondition(deck.words.count == 4 && deck.words[0].sample == "say \"hello\",\r\nagain")
+    for file in [csv, json] {
+      try deck.data(json: file == json).write(to: file)
+      let result = try Library.imported(file)
+      precondition(result.words == deck.words && result.uid != deck.uid)
+    }
+    try Data((fixture + "\na,\"broken").utf8).write(to: csv)
+    do {
+      _ = try Library.imported(csv)
+      fatalError("Broken CSV accepted")
+    } catch Failure.format {}
+    do {
+      _ = try Profile.read(json, counts: decks.map { $0.count })
+      fatalError("Deck accepted as backup")
+    } catch Failure.backup {}
+    var legacy = Profile()
+    legacy.version = 1
+    legacy.custom = [deck, deck]
+    legacy.shelves += [Shelf(), Shelf()]
+    legacy.book = decks.count + 1
+    legacy.custom[0].uid = nil
+    legacy.custom[1].uid = nil
+    legacy.record(0, ok: false, now: now)
+    legacy.shelves[legacy.book].saved.insert(2)
+    try JSONEncoder().encode(legacy).write(to: json)
+    do {
+      _ = try Library.imported(json)
+      fatalError("Backup accepted as deck")
+    } catch Failure.deck {}
+    var migrated = try Profile.read(json, counts: decks.map { $0.count })
+    precondition(migrated.version == 2 && migrated.custom[0].uid != migrated.custom[1].uid)
+    migrated.removeDeck(decks.count)
+    precondition(migrated.book == decks.count && migrated.shelves[migrated.book].saved.contains(2))
+    let wait = migrated.shelves[migrated.book].memory[0]!
+    migrated.record(0, ok: true, now: now)
+    precondition(migrated.shelves[migrated.book].memory[0] == wait)
+    precondition(migrated.days.values.first!.seen.count == 1)
+    migrated.record(0, ok: true, now: wait.due)
+    precondition(migrated.shelves[migrated.book].memory[0]?.step == 0)
+    var schedule = Shelf()
+    schedule.memory = [
+      0: Memory(step: 3, due: now.addingTimeInterval(-7200)), 1: Memory(step: -1, due: now),
+    ]
+    precondition(schedule.sprint(count: 4, allowance: 0, now: now) == [1, 0])
+    precondition(schedule.queue(count: 4, limit: 1, newLimit: 0, now: now) == [1])
+    for (i, words) in decks.enumerated() {
+      let exported = Deck(name: Library.catalog[i].1, words: words)
+      for file in [csv, json] {
+        try exported.data(json: file == json).write(to: file)
+        let result = try Library.imported(file)
+        precondition(result.words == words)
+      }
+    }
     precondition(day.accuracy == "50%" && day.seen.count == 1 && Day().accuracy == "—")
     print("Checks passed")
   }

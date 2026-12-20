@@ -5,8 +5,9 @@ struct Word: Codable, Equatable {
   let en, phon, zh, sample, translation: String
 }
 struct Deck: Codable, Equatable {
-  let name: String
+  var name: String
   let words: [Word]
+  var uid: UUID? = nil
 }
 enum Library {
   static let catalog = [
@@ -51,33 +52,12 @@ enum Library {
     guard sqlite3_errcode(db) == SQLITE_DONE, result.count >= 4 else { throw Failure.database }
     return result
   }
-  static func imported(_ url: URL) throws -> Deck {
-    guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 < 10_000_000 else {
-      throw Failure.format
-    }
-    var unique = Set<String>()
-    var list = [Word]()
-    let text = try String(contentsOf: url, encoding: .utf8).replacingOccurrences(
-      of: "\u{feff}", with: "")
-    for line in text.split(whereSeparator: { $0.isNewline }) {
-      let columns = line.components(separatedBy: "\t").map {
-        $0.trimmingCharacters(in: .whitespaces)
-      }
-      guard (2...5).contains(columns.count), !columns[0].isEmpty, !columns[1].isEmpty else {
-        throw Failure.format
-      }
-      let c = columns + ["", "", ""]
-      if unique.insert(c[0]).inserted {
-        list.append(Word(en: c[0], phon: c[2], zh: c[1], sample: c[3], translation: c[4]))
-      }
-    }
-    guard list.count >= 4 else { throw Failure.format }
-    return Deck(name: url.deletingPathExtension().lastPathComponent, words: list)
-  }
+
 }
 enum Failure: String, LocalizedError {
   case database = "无法读取内置词库，请重新安装。"
-  case format = "请导入 UTF-8 制表符分隔文本，每行至少有单词和释义，至少 4 个不同单词，文件小于 10 MB。"
+  case format = "请检查 CSV、TSV 或 JSON 词书格式，每行至少有单词和释义，至少 4 个不同单词，文件小于 10 MB。"
+  case deck = "请选择单本 JSON 词书。整库备份请前往设置恢复。"
   case backup = "备份格式或版本不匹配，现有数据未覆盖。"
   var errorDescription: String? { rawValue }
 }
@@ -121,6 +101,15 @@ struct Shelf: Codable, Equatable {
     active = key
   }
   func dueCount(at date: Date) -> Int { memory.values.filter { $0.due <= date }.count }
+  func reviews(at now: Date) -> [Int] {
+    memory.filter { $0.value.due <= now }.sorted {
+      let a = $0.value
+      let b = $1.value
+      if (a.step < 0) != (b.step < 0) { return a.step < 0 }
+      if a.due != b.due { return a.due < b.due }
+      return $0.key < $1.key
+    }.map { $0.key }
+  }
   func sprint(count: Int, allowance: Int, now: Date) -> [Int] {
     if let saved = rounds["short"], saved.index < saved.ids.count { return saved.ids }
     let reserved = Set(
@@ -129,9 +118,7 @@ struct Shelf: Codable, Equatable {
         return Array(r.ids.dropFirst(r.index))
       })
     let available = memory.filter { !reserved.contains($0.key) }
-    let due = available.filter { $0.value.due <= now }.sorted { $0.value.due < $1.value.due }.map {
-      $0.key
-    }
+    let due = reviews(at: now).filter { !reserved.contains($0) }
     var ids = Array(due.prefix(3))
     let fresh = (0..<count).lazy.filter { memory[$0] == nil && !reserved.contains($0) }
     ids += fresh.prefix(min(3 - ids.count, max(0, allowance)))
@@ -154,9 +141,7 @@ struct Shelf: Codable, Equatable {
     }
   }
   func queue(count: Int, limit: Int, newLimit: Int, now: Date) -> [Int] {
-    let due = memory.filter { $0.value.due <= now }.sorted { $0.value.due < $1.value.due }.prefix(
-      limit
-    ).map { $0.key }
+    let due = Array(reviews(at: now).prefix(limit))
     return due
       + (0..<count).lazy.filter { memory[$0] == nil }.prefix(
         min(limit - due.count, max(0, newLimit)))
@@ -170,20 +155,34 @@ struct Day: Codable, Equatable {
   var seen = Set<String>(), fresh = 0, attempts = 0, correct = 0
 }
 struct Profile: Codable, Equatable {
-  var version = 1, book = 0, style = 0, goal = 10
+  var version = 2, book = 0, style = 0, goal = 10
   var custom = [Deck]()
   var shelves = Library.catalog.map { _ in Shelf() }
   var days = [Date: Day]()
   var pinned = false
   var opacity = 1.0
+  mutating func removeDeck(_ index: Int) {
+    let offset = index - Library.catalog.count
+    guard custom.indices.contains(offset) else { return }
+    custom.remove(at: offset)
+    shelves.remove(at: index)
+    if book == index { book = 0 } else if book > index { book -= 1 }
+  }
+  func identifier(_ index: Int) -> String {
+    if index < Library.catalog.count { return String(index) }
+    return custom[index - Library.catalog.count].uid?.uuidString ?? String(index)
+  }
   mutating func record(_ id: Int, ok: Bool, now: Date) {
     let day = Calendar.current.startOfDay(for: now)
     var d = days[day] ?? Day()
     let previous = shelves[book].memory[id]
     if previous == nil { d.fresh += 1 }
     d.attempts += 1
-    d.seen.insert("\(book):\(id)")
+    d.seen.insert("\(identifier(book)):\(id)")
     if ok { d.correct += 1 } else { shelves[book].wrong.insert(id) }
+    // Practice before the scheduled review counts towards accuracy only.
+    days[day] = d
+    if ok, let previous, previous.due > now { return }
     let intervals = [1, 3, 7, 14, 30, 60]
     let step = ok ? min((previous?.step ?? -1) + 1, intervals.count - 1) : -1
     let due =
@@ -191,13 +190,38 @@ struct Profile: Codable, Equatable {
       ? Calendar.current.date(byAdding: .day, value: intervals[step], to: day)!
       : now.addingTimeInterval(600)
     shelves[book].memory[id] = Memory(step: step, due: due)
-    days[day] = d
   }
   static func read(_ url: URL, counts: [Int]) throws -> Profile {
-    let p = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
+    var p: Profile
+    let data = try Data(contentsOf: url)
+    do { p = try JSONDecoder().decode(Profile.self, from: data) } catch { throw Failure.backup }
     let sizes = counts + p.custom.map { $0.words.count }
-    guard p.version == 1, sizes.count == p.shelves.count, sizes.indices.contains(p.book),
+    guard (1...2).contains(p.version), sizes.count == p.shelves.count,
+      sizes.indices.contains(p.book),
       (0...100).contains(p.goal), (0...2).contains(p.style), (0.5...1).contains(p.opacity)
+    else { throw Failure.backup }
+    if p.version == 1 {
+      for i in p.custom.indices { p.custom[i].uid = UUID() }
+      for date in Array(p.days.keys) {
+        var day = p.days[date]!
+        day.seen = Set(
+          day.seen.map { key in
+            let parts = key.split(separator: ":")
+            guard parts.count == 2, let index = Int(parts[0]), sizes.indices.contains(index) else {
+              return key
+            }
+            return p.identifier(index) + ":" + parts[1]
+          })
+        p.days[date] = day
+      }
+      p.version = 2
+    }
+    guard Set(p.custom.compactMap { $0.uid }).count == p.custom.count,
+      p.custom.allSatisfy({ deck in deck.words.allSatisfy { !$0.en.isEmpty && !$0.zh.isEmpty } }),
+      p.days.values.allSatisfy({
+        (0...1_000_000_000).contains($0.attempts) && (0...$0.attempts).contains($0.correct)
+          && (0...$0.attempts).contains($0.fresh)
+      })
     else { throw Failure.backup }
     for (n, s) in zip(sizes, p.shelves) {
       let range = 0..<n

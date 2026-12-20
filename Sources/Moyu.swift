@@ -570,20 +570,41 @@ struct Main: View {
       Text(pages[page]).font(.largeTitle.bold())
       switch page {
       case 1:
-        Button("导入 TSV 词书") { chooseFile(restore: false) }
+        HStack {
+          Button {
+            chooseFile(restore: false)
+          } label: {
+            Label("导入词书…", systemImage: "square.and.arrow.down")
+          }
+          Text("CSV、TSV、TXT 或 JSON").foregroundStyle(.secondary)
+          Spacer()
+          TextField("搜索词书", text: $filter).textFieldStyle(.roundedBorder).frame(width: 190)
+        }
+        let indices = (Array(builtIn.count..<books.count) + Array(builtIn.indices)).filter {
+          filter.isEmpty || books[$0].localizedCaseInsensitiveContains(filter)
+        }
+        if indices.isEmpty {
+          ContentUnavailableView(
+            "没有找到词书", systemImage: "magnifyingglass", description: Text("换个关键词，或清空搜索框查看全部词书。"))
+        }
         ScrollView {
           LazyVStack(spacing: 12) {
-            ForEach(books.indices, id: \.self) { i in
+            ForEach(indices, id: \.self) { i in
               let count =
                 i < builtIn.count
                 ? builtIn[i].words.count : profile.custom[i - builtIn.count].words.count
               let info = profile.shelves[i]
-              tile(
-                books[i], "已学 \(info.memory.count) / \(count) · 到期 \(info.dueCount(at:now))",
-                i == book ? "checkmark.circle.fill" : "book.closed", mint
-              ) {
-                profile.book = i
-                navigate(0)
+              HStack {
+                tile(
+                  books[i],
+                  (i >= builtIn.count ? "自定义 · " : "")
+                    + "已学 \(info.memory.count) / \(count) · 到期 \(info.dueCount(at:now))",
+                  i == book ? "checkmark.circle.fill" : "book.closed", mint
+                ) {
+                  profile.book = i
+                  navigate(0)
+                }
+                deckMenu(i)
               }
             }
           }
@@ -665,9 +686,10 @@ struct Main: View {
             HStack {
               Button("导出备份") { export() }
               Button("恢复备份") { chooseFile(restore: true) }
+              Button("查看备份目录") { NSWorkspace.shared.open(Store.directory) }
               Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
-            Text("Moyu 1.1 · 学习记录保存在本机").foregroundStyle(.secondary)
+            Text("Moyu 1.2 · 学习记录保存在本机").foregroundStyle(.secondary)
           }.padding(4)
         }.onAppear { desktop.refreshLogin() }
       }
