@@ -1,4 +1,9 @@
-<p align="center"><img src="Art/Moyu.png" width="96" alt="Moyu"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Art/logo-dark.svg">
+    <img src="Art/logo-light.svg" width="96" height="96" alt="Moyu">
+  </picture>
+</p>
 <h1 align="center">Moyu · 摸鱼背单词</h1>
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
