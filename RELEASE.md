@@ -1,15 +1,13 @@
-## Moyu for macOS 1.3
+## Moyu for macOS 1.4
 
-- 在「今天」选择拼写或听写。按回车提交，答错自动加入错词本。听写点播放才发声，支持 ⌘R 重听。
-- 翻开闪卡或答题后点「详情」，查看音标、释义、例句及下次复习时间。也可从收藏夹和错词本打开。
-- 「足迹」新增近 16 周热力图，点击日期查看当天学习量、答题数和正确率。
-- 「设置」可选加强、标准、舒缓三种节奏，并可设置答错后 5、10、20 或 30 分钟重练。升级保留已有排期。
+- 点菜单栏小鱼直接背词、翻释义、判分，无需打开主窗口。
+- 定时弹词可选 5、15、30 或 60 分钟。后台提示 6 秒，不抢输入焦点。
+- 选中单词，通过 macOS「服务 → 收藏到 Moyu」收藏本地词库中的匹配词条。
+- 隐私模式隐藏学习窗口，暂停提醒与划词收藏。点菜单栏小鱼退出。
+- 新增手动检查更新和可选自动下载。核对 SHA-256 后，由用户打开 DMG 完成安装。定时弹词和自动更新检查默认关闭。
 
 ## English
 
-- Spell from a definition or listen and type. Press Return to submit. Audio plays on demand with ⌘R for replay.
-- Open word details after answering, after revealing a card or from favorites and mistakes.
-- Select a day in the 16-week activity map to inspect practice counts and accuracy.
-- Choose one of three review schedules and a retry delay of 5, 10, 20 or 30 minutes. Existing due dates stay unchanged.
+Study directly from the menu bar, schedule brief reminders and save matching words through macOS Services. Privacy mode hides study content and pauses reminders and selection capture. Optional update checks download a new DMG and verify SHA-256. Installation stays manual. Reminders and automatic checks are off by default.
 
 macOS 14+ · Apple Silicon / Intel · Ad hoc signed, not notarized · 未经 Apple 公证

@@ -59,6 +59,16 @@ Choose 拼写练习 to spell from a definition or 听写练习 to type what you 
 
 ## Study between tasks
 
+<p align="center"><img src="docs/screenshots/menu.png" width="326" alt="Moyu 1.4 menu bar flashcard"></p>
+
+Click the menu bar fish, reveal the meaning and mark a word forgotten or remembered. Each batch includes up to three words. Due reviews come first, followed by new words within your daily allowance.
+
+- **Reminders** are off by default. Choose 5, 15, 30 or 60 minutes. When Moyu is in the background and a word is available, a six-second banner appears without taking keyboard focus.
+- **Save selected text** in apps that support macOS Services. Select a word and choose Services → 收藏到 Moyu. Moyu checks the current deck first, then other local decks. Only matching entries are saved.
+- **Privacy mode** hides the study window and pauses reminders and selection capture. Click the fish to exit. This is a temporary cover, not an access lock.
+- **Updates** can be checked manually in Settings. Optional automatic checks run at launch and every 24 hours. Moyu downloads the new DMG from GitHub and verifies its SHA-256. Open the installer, quit Moyu and drag the app into Applications. No study history or selected text is sent to GitHub.
+
+
 - Press ⌃⌥M to show or hide the study window. Change or disable the global shortcut in Settings. Launch at login is off by default.
 - Start up to three words from the menu bar. Due words take priority and unanswered words in paused sessions are excluded.
 - Select 极简一行 for a single line. Hover to reveal the meaning and move away to collapse it automatically. The mini window remembers its position and can dock in a corner.

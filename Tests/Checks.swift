@@ -56,6 +56,23 @@ import Foundation
     stats.record(0, ok: false, now: now)
     stats.record(0, ok: true, now: now)
     let day = stats.days.values.first!
+    precondition(Versions.newer("v1.10", than: "1.9") == "1.10")
+    precondition(Versions.newer("v1.4.1", than: "1.4") == "1.4.1")
+    for tag in ["v1.3", "v1.4", "v1.5-beta", "v1.5/other", "v9..1", "v1.5?", "2.0"] {
+      precondition(Versions.newer(tag, than: "1.4") == nil)
+    }
+    var menu = Shelf()
+    menu.activate("daily", ids: [1, 2], quiz: false)
+    menu.memory[3] = Memory(step: -1, due: now)
+    menu.memory[4] = Memory(step: 0, due: now.addingTimeInterval(600))
+    precondition(menu.menuWords(count: 7, allowance: 2, now: now) == [3, 0, 5])
+    precondition(menu.menuWords(count: 7, allowance: 0, now: now) == [3])
+    precondition(Shelf().menuWords(count: 7, allowance: 0, now: now).isEmpty)
+    let library = decks.map { Deck(name: "Sample", words: $0) }
+    var lookup = Profile()
+    lookup.book = 1
+    precondition(lookup.lookup(" " + decks[1][0].en.uppercased() + "! ", library: library)?.0 == 1)
+    precondition(lookup.lookup("...", library: library) == nil)
     let phrase = Word(en: "It's fine", phon: "", zh: "没关系", sample: "", translation: "")
     precondition(
       phrase.accepts("  IT’S   Fine ") && !phrase.accepts("its fine") && !phrase.accepts(""))

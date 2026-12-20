@@ -262,3 +262,48 @@ struct Profile: Codable, Equatable {
     return p
   }
 }
+
+extension Shelf {
+  func menuWords(count: Int, allowance: Int, now: Date) -> [Int] {
+    let reserved = Set(
+      unfinished.flatMap { key -> [Int] in
+        guard let r = rounds[key] else { return [] }
+        return Array(r.ids.dropFirst(r.index))
+      })
+    var ids = reviews(at: now).filter { !reserved.contains($0) }
+    ids += (0..<count).lazy.filter { memory[$0] == nil && !reserved.contains($0) }.prefix(
+      max(0, allowance))
+    return Array(ids.prefix(3))
+  }
+}
+
+extension Profile {
+  func lookup(_ raw: String, library: [Deck]) -> (Int, Int)? {
+    guard raw.utf8.count <= 512 else { return nil }
+    let term = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    guard !term.isEmpty else { return nil }
+    let all = library + custom
+    for b in [book] + all.indices.filter({ $0 != book }) where all.indices.contains(b) {
+      if let id = all[b].words.firstIndex(where: {
+        $0.en.caseInsensitiveCompare(term) == .orderedSame
+      }) {
+        return (b, id)
+      }
+    }
+    return nil
+  }
+}
+
+enum Versions {
+  static func newer(_ tag: String, than current: String) -> String? {
+    guard tag.hasPrefix("v") else { return nil }
+    let v = String(tag.dropFirst())
+    let parts = v.split(separator: ".", omittingEmptySubsequences: false)
+    guard (2...3).contains(parts.count),
+      parts.allSatisfy({
+        !$0.isEmpty && $0.count <= 5 && $0.allSatisfy { $0.isASCII && $0.isNumber }
+      }), v.compare(current, options: .numeric) == .orderedDescending
+    else { return nil }
+    return v
+  }
+}

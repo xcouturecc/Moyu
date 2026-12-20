@@ -10,6 +10,8 @@ let pages = ["今天", "词库", "错词本", "收藏夹", "足迹", "设置"]
 let icons = ["sun.max", "book", "xmark.square", "star", "chart.bar", "slider.horizontal.3"]
 final class Delegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.servicesProvider = Desktop.shared
+    Desktop.shared.begin()
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
   }
@@ -17,20 +19,14 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 @main struct Moyu: App {
   @NSApplicationDelegateAdaptor(Delegate.self) var delegate
-  @StateObject private var desktop = Desktop()
+  @StateObject private var desktop = Desktop.shared
   var body: some Scene {
     Window("Moyu", id: "moyu") {
-      Main(desktop: desktop).tint(teal)
+      Main(desktop: desktop, profile: $desktop.profile).tint(teal)
     }.windowStyle(.hiddenTitleBar).windowResizability(.contentSize)
     MenuBarExtra("Moyu", systemImage: "fish.fill") {
-      Button("打开 Moyu") { desktop.present(.today) }
-      Button("摸鱼一分钟") { desktop.present(.quick) }
-      Button("迷你窗") { desktop.present(.small) }
-      Button("极简一行") { desktop.present(.strip) }
-      Button("隐藏") { NSApp.hide(nil) }
-      Divider()
-      Button("退出 Moyu") { NSApp.terminate(nil) }
-    }
+      StudyMenu(desktop: desktop)
+    }.menuBarExtraStyle(.window)
   }
 }
 struct ActionStyle: ButtonStyle {
@@ -167,7 +163,7 @@ struct Main: View {
   }
 
   @State private var page = 0
-  @State var profile = Store.load()
+  @Binding var profile: Profile
   @State private var now = Date()
   @State private var filter = ""
   var books: [String] { builtIn.map { $0.name } + profile.custom.map { $0.name } }
@@ -255,6 +251,9 @@ struct Main: View {
   }
   var body: some View {
     content
+      .opacity(desktop.privateMode ? 0 : 1)
+      .disabled(desktop.privateMode)
+      .overlay { if desktop.privateMode { Button("退出隐私模式") { desktop.unlock() } } }
       .background(
         WindowProbe { window in
           desktop.reopen = { openWindow(id: "moyu") }
@@ -265,6 +264,12 @@ struct Main: View {
       .sheet(item: $detail) { info in
         WordSheet(
           info: info, play: { pronounce(info.word) }, stop: { speech.stopSpeaking(at: .immediate) })
+      }
+      .onChange(of: desktop.privateMode) { _, v in
+        if v {
+          speech.stopSpeaking(at: .immediate)
+          detail = nil
+        }
       }
       .onChange(of: desktop.command) { _, v in handle(v) }
       .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)) {
@@ -691,6 +696,8 @@ struct Main: View {
               Text("浅色").tag(1)
               Text("深色").tag(2)
             }.pickerStyle(.segmented)
+            WorkSettings(desktop: desktop)
+            Divider()
             planControls
             Stepper("每日新词   \(goal)", value: $profile.goal, in: 0...100, step: 5)
             Picker("每组词数", selection: $batch) {
@@ -719,7 +726,7 @@ struct Main: View {
               Button("查看备份目录") { NSWorkspace.shared.open(Store.directory) }
               Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
-            Text("Moyu 1.3 · 学习记录保存在本机").foregroundStyle(.secondary)
+            Text("Moyu 1.4 · 学习记录保存在本机").foregroundStyle(.secondary)
           }.padding(4)
         }.onAppear { desktop.refreshLogin() }
       }

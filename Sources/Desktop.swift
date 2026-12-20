@@ -54,7 +54,34 @@ final class Shortcut {
   }
 }
 
-@MainActor final class Desktop: ObservableObject {
+@MainActor final class Desktop: NSObject, ObservableObject {
+  static let shared = Desktop()
+  @Published var profile = Store.load()
+  @Published var privateMode = false
+  @Published var reminder = UserDefaults.standard.integer(forKey: "reminder14") {
+    didSet {
+      prefs.set(reminder, forKey: "reminder14")
+      schedule()
+    }
+  }
+  @Published var notice = ""
+  @Published var automatic = UserDefaults.standard.bool(forKey: "automatic14") {
+    didSet {
+      prefs.set(automatic, forKey: "automatic14")
+      if automatic { check() }
+    }
+  }
+  @Published var updating = false
+  @Published var status = ""
+  @Published var package: URL?
+  var clock: Timer?
+  var updateClock: Timer?
+  var toast: NSPanel?
+  var dismissToast: Task<Void, Never>?
+  var dueReminder = Date.distantFuture
+  var menuOpen = false
+  var sessionLocked = false
+
   enum Command { case today, quick, small, strip }
   @Published var command: Command?
   @Published var key = 0
@@ -78,6 +105,7 @@ final class Shortcut {
       hot.toggle = { [weak self] in
         DispatchQueue.main.async {
           guard let self else { return }
+          if self.privateMode { return }
           if NSApp.isActive && self.window?.isVisible == true
             && self.window?.isMiniaturized == false
           {
@@ -94,6 +122,7 @@ final class Shortcut {
     apply(mini: false, compact: false, corner: 0, pinned: false, opacity: 1)
   }
   func present(_ value: Command) {
+    guard !privateMode else { return }
     command = value
     if window?.isVisible != true { reopen?() }
     window?.deminiaturize(nil)
