@@ -15,7 +15,7 @@ Moyu runs on macOS 14 or later, on both Apple Silicon and Intel Macs. Open the r
 The app interface is in Simplified Chinese.
 
 1. Choose a deck in 词库 (Library). Set a daily new-word goal in 设置 (Settings). The goal applies across all decks.
-2. Open 今天 (Today) for a session of up to five words. Due reviews come first, followed by new words. You can also start a three-word session or a multiple-choice quiz.
+2. Open 今天 (Today) and choose a batch size of 3, 5 or 10 in Settings. Due reviews come first. You can also start a short session or a multiple-choice quiz.
 3. Recall the meaning, then press Space to reveal the definition and example. Click the speaker to hear the word. Press ⇧⌘M for the mini window. Settings lets you adjust its opacity and keep it on top.
 
 Missed words go into the mistakes list and become due again after 10 minutes. Consecutive correct answers extend the review interval to 1, 3, 7, 14, 30 and 60 days. You can keep practicing after reaching your goal. New words from extra practice count toward the daily total. You can search and practice both mistakes and favorites.
@@ -29,6 +29,13 @@ Missed words go into the mistakes list and become due again after 10 minutes. Co
 | Toggle mini window | ⇧⌘M |
 | Hide Moyu | ⌘H |
 | Quit | ⌘Q |
+
+## Study between tasks
+
+- Press ⌃⌥M to show or hide the study window. Change or disable the global shortcut in Settings. Launch at login is off by default.
+- Start up to three words from the menu bar. Due words take priority and unanswered words in paused sessions are excluded.
+- Select 极简一行 for a single line. Hover to reveal the meaning and move away to collapse it automatically. The mini window remembers its position and can dock in a corner.
+- Resume the most recent session from Today or choose another unfinished session.
 
 ## Decks and imports
 

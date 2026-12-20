@@ -106,13 +106,49 @@ struct Memory: Codable, Equatable {
 struct Shelf: Codable, Equatable {
   var saved = Set<Int>(), wrong = Set<Int>()
   var rounds = [String: Round](), active = ""
+  // Older backups have no recency list. Preserve their active round first.
+  var recent: [String]?
+  var unfinished: [String] {
+    let keys = [active] + (recent ?? []) + rounds.keys.sorted()
+    var seen = Set<String>()
+    return keys.filter { key in
+      guard seen.insert(key).inserted, let r = rounds[key] else { return false }
+      return r.index < r.ids.count
+    }
+  }
+  mutating func select(_ key: String) {
+    recent = [key] + unfinished.filter { $0 != key }
+    active = key
+  }
+  func dueCount(at date: Date) -> Int { memory.values.filter { $0.due <= date }.count }
+  func sprint(count: Int, allowance: Int, now: Date) -> [Int] {
+    if let saved = rounds["short"], saved.index < saved.ids.count { return saved.ids }
+    let reserved = Set(
+      unfinished.flatMap { key -> [Int] in
+        guard let r = rounds[key] else { return [] }
+        return Array(r.ids.dropFirst(r.index))
+      })
+    let available = memory.filter { !reserved.contains($0.key) }
+    let due = available.filter { $0.value.due <= now }.sorted { $0.value.due < $1.value.due }.map {
+      $0.key
+    }
+    var ids = Array(due.prefix(3))
+    let fresh = (0..<count).lazy.filter { memory[$0] == nil && !reserved.contains($0) }
+    ids += fresh.prefix(min(3 - ids.count, max(0, allowance)))
+    // Extra practice must not push a forgotten word past its ten-minute wait.
+    let other = available.filter { $0.value.due > now && $0.value.step >= 0 }.sorted {
+      $0.value.due < $1.value.due
+    }
+    ids += other.prefix(3 - ids.count).map { $0.key }
+    return ids
+  }
   var memory = [Int: Memory]()
   var pending: Round? {
     guard let r = rounds[active], r.index < r.ids.count else { return nil }
     return r
   }
   mutating func activate(_ key: String, ids: [Int], quiz: Bool) {
-    active = key
+    select(key)
     if pending == nil || key == "retry" || (key.hasPrefix("list") && rounds[key]?.ids != ids) {
       rounds[key] = Round(ids: ids, quiz: quiz)
     }
@@ -127,6 +163,10 @@ struct Shelf: Codable, Equatable {
   }
 }
 struct Day: Codable, Equatable {
+  var accuracy: String {
+    guard attempts > 0 else { return "—" }
+    return String(format: "%.0f%%", 100 * Double(correct) / Double(attempts))
+  }
   var seen = Set<String>(), fresh = 0, attempts = 0, correct = 0
 }
 struct Profile: Codable, Equatable {

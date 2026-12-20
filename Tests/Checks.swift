@@ -37,6 +37,26 @@ import Foundation
       _ = try Profile.read(tmp, counts: decks.map { $0.count })
       fatalError("Invalid index accepted")
     } catch Failure.backup {}
+    let old = try Profile.read(
+      URL(fileURLWithPath: "Tests/profile-1.0.json"), counts: decks.map { $0.count })
+    var s = old.shelves[0]
+    precondition(s.saved.contains(2) && s.wrong.contains(1) && s.pending?.index == 2)
+    let future = Date(timeIntervalSince1970: 1_700_300_000)
+    let short = s.sprint(count: n, allowance: 1, now: future)
+    precondition(short == [1, 0, 5])
+    s.activate("short", ids: short, quiz: false)
+    precondition(s.unfinished == ["short", "daily"])
+    s.rounds["short"]?.index = 3
+    precondition(s.unfinished == ["daily"])
+    s.select("daily")
+    precondition(s.pending?.ids[s.pending!.index] == 2)
+    precondition(Shelf().sprint(count: n, allowance: 0, now: now).isEmpty)
+    precondition(Shelf().sprint(count: 4, allowance: 2, now: now) == [0, 1])
+    var stats = Profile()
+    stats.record(0, ok: false, now: now)
+    stats.record(0, ok: true, now: now)
+    let day = stats.days.values.first!
+    precondition(day.accuracy == "50%" && day.seen.count == 1 && Day().accuracy == "—")
     print("Checks passed")
   }
 }

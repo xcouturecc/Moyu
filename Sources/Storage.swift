@@ -61,16 +61,8 @@ extension Main {
   }
   func export() {
     let panel = NSSavePanel()
-    panel.nameFieldStringValue = "Moyu-1.0.json"
+    panel.nameFieldStringValue = "Moyu-1.1.json"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do { try Store.save(profile, to: url) } catch { NSAlert(error: error).runModal() }
-  }
-  func windowStyle() {
-    guard
-      let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "moyu" })
-        ?? NSApp.windows.first(where: { $0.title == "Moyu" })
-    else { return }
-    window.level = mini && profile.pinned ? .floating : .normal
-    window.alphaValue = mini ? profile.opacity : 1
   }
 }

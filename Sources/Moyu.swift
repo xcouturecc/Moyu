@@ -17,16 +17,16 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 @main struct Moyu: App {
   @NSApplicationDelegateAdaptor(Delegate.self) var delegate
-  @Environment(\.openWindow) private var openWindow
+  @StateObject private var desktop = Desktop()
   var body: some Scene {
     Window("Moyu", id: "moyu") {
-      Main().tint(teal)
+      Main(desktop: desktop).tint(teal)
     }.windowStyle(.hiddenTitleBar).windowResizability(.contentSize)
     MenuBarExtra("Moyu", systemImage: "fish.fill") {
-      Button("打开 Moyu") {
-        openWindow(id: "moyu")
-        NSApp.activate(ignoringOtherApps: true)
-      }
+      Button("打开 Moyu") { desktop.present(.today) }
+      Button("摸鱼一分钟") { desktop.present(.quick) }
+      Button("迷你窗") { desktop.present(.small) }
+      Button("极简一行") { desktop.present(.strip) }
       Button("隐藏") { NSApp.hide(nil) }
       Divider()
       Button("退出 Moyu") { NSApp.terminate(nil) }
@@ -59,6 +59,108 @@ struct Art: View {
   }
 }
 struct Main: View {
+  @ObservedObject var desktop: Desktop
+  @Environment(\.openWindow) private var openWindow
+  @AppStorage("batch") var batch = 5
+  @AppStorage("corner") var corner = 0
+  @AppStorage("collapse") var collapse = true
+  @State var strip = false
+  @State var hovering = false
+  @State var offerFree = false
+  @State var freeMini = false
+  @State var hideTask: Task<Void, Never>?
+  var compact: Bool { mini && strip && !hovering && !round.quiz }
+  var sprint: [Int] { shelf.sprint(count: words.count, allowance: goal - stats.fresh, now: now) }
+  var due: Int { shelf.dueCount(at: now) }
+  var routine: [Int] {
+    let ready = planned
+    if due > 0 { return Array(ready.prefix(due)) }
+    return ready
+  }
+  var taskName: String {
+    if resume { return "接着上次学" }
+    if due > 0 { return "复习 \(min(due,batch)) 个词" }
+    if goal == 0 { return "新词计划已暂停" }
+    return planned.isEmpty ? "今日计划完成" : "学习 \(planned.count) 个新词"
+  }
+  func title(_ key: String) -> String {
+    [
+      "daily": "日常学习", "short": "摸鱼一分钟", "quiz": "选择题", "list2": "错词本", "list3": "收藏夹",
+      "retry": "再练错词",
+    ][key] ?? "练习"
+  }
+  func position() {
+    desktop.apply(
+      mini: mini, compact: compact, corner: corner, pinned: profile.pinned, opacity: profile.opacity
+    )
+  }
+  func enter(_ key: String) {
+    profile.shelves[book].select(key)
+    navigate(6)
+  }
+  func quick(_ small: Bool) {
+    now = Date()
+    if sprint.isEmpty {
+      freeMini = small
+      offerFree = true
+      return
+    }
+    start("short", sprint)
+    mini = small
+    strip = false
+  }
+  func handle(_ request: Desktop.Command?) {
+    guard let request else { return }
+    desktop.command = nil
+    switch request {
+    case .today: navigate(0)
+    case .quick: quick(true)
+    case .small, .strip:
+      if request == .strip
+        && ((page == 6 && round.quiz) || (page != 6 && shelf.unfinished.first == "quiz"))
+      {
+        quick(true)
+        guard !offerFree else { return }
+      } else if page != 6 {
+        go()
+      }
+      mini = true
+      strip = request == .strip && !round.quiz
+      hovering = false
+    }
+  }
+  func hover(_ inside: Bool) {
+    hideTask?.cancel()
+    guard strip && mini else { return }
+    if inside {
+      hovering = true
+      if !round.revealed { reveal() }
+    } else if collapse {
+      hideTask = Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled else { return }
+        hovering = false
+        speech.stopSpeaking(at: .immediate)
+      }
+    }
+  }
+  var stripView: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "fish.fill").foregroundStyle(mint)
+      Text(words[current].en).font(.system(size: 21, weight: .semibold, design: .serif)).lineLimit(
+        1
+      ).minimumScaleFactor(0.6)
+      Spacer()
+      Text("\(round.index+1)/\(round.ids.count)").foregroundStyle(.secondary)
+      Button("展开") { strip = false }.keyboardShortcut("m", modifiers: [.command, .shift])
+      Button {
+        navigate(0)
+      } label: {
+        Image(systemName: "pause.fill")
+      }.keyboardShortcut(.cancelAction)
+    }.padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity).buttonStyle(.plain)
+  }
+
   @State private var page = 0
   @State var profile = Store.load()
   @State private var now = Date()
@@ -73,7 +175,7 @@ struct Main: View {
   var today: Date { Calendar.current.startOfDay(for: now) }
   var stats: Day { profile.days[today] ?? Day() }
   var planned: [Int] {
-    shelf.queue(count: words.count, limit: 5, newLimit: goal - stats.fresh, now: now)
+    shelf.queue(count: words.count, limit: batch, newLimit: goal - stats.fresh, now: now)
   }
   var weekly: [Int] {
     (0...6).map {
@@ -88,7 +190,7 @@ struct Main: View {
   var round: Round { shelf.rounds[shelf.active] ?? Round(ids: [0]) }
   var current: Int { round.ids[min(round.index, round.ids.count - 1)] }
   var remaining: Int { round.ids.count - round.index }
-  var resume: Bool { shelf.rounds[shelf.active] != nil && remaining > 0 }
+  var resume: Bool { !shelf.unfinished.isEmpty }
   var total: Int { stats.seen.count }
   func update(_ r: Round) { profile.shelves[book].rounds[shelf.active] = r }
   func navigate(_ p: Int) {
@@ -96,7 +198,12 @@ struct Main: View {
     now = Date()
     filter = ""
     page = p
-    if p != 6 { mini = false }
+    if p != 6 {
+      mini = false
+      strip = false
+      hovering = false
+      hideTask?.cancel()
+    }
   }
   func start(_ key: String, _ ids: [Int], _ quiz: Bool = false) {
     guard !ids.isEmpty else { return }
@@ -104,10 +211,10 @@ struct Main: View {
     navigate(6)
   }
   func go() {
-    if resume {
-      navigate(6)
+    if let key = shelf.unfinished.first {
+      enter(key)
     } else {
-      start("daily", planned.isEmpty ? Array(words.indices.shuffled().prefix(5)) : planned)
+      start("daily", routine.isEmpty ? Array(words.indices.shuffled().prefix(batch)) : routine)
     }
   }
   func next() {
@@ -132,51 +239,97 @@ struct Main: View {
     if pick == nil { next() }
   }
   func reveal() {
+    guard page == 6, remaining > 0, !round.quiz else { return }
     var r = round
     r.revealed = true
     withAnimation(reduce ? nil : .easeOut(duration: 0.27)) { update(r) }
   }
   var body: some View {
-    HStack(spacing: 0) {
-      if !mini {
-        sidebar
-        Divider()
+    content
+      .background(
+        WindowProbe { window in
+          desktop.reopen = { openWindow(id: "moyu") }
+          desktop.bind(window)
+          handle(desktop.command)
+        }
+      )
+      .onChange(of: desktop.command) { _, v in handle(v) }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)) {
+        desktop.moved($0)
       }
-      VStack(spacing: 0) {
-        HStack {
-          if page == 6 {
-            Button("暂停") { navigate(0) }.keyboardShortcut(.cancelAction)
+      .onReceive(
+        NotificationCenter.default.publisher(
+          for: NSApplication.didChangeScreenParametersNotification)
+      ) { _ in position() }
+      .onChange(of: compact) { _, _ in position() }
+      .onChange(of: mini) { _, _ in position() }
+      .onChange(of: round.quiz) { _, _ in if mini { position() } }
+      .onHover(perform: hover)
+      .alert("没有可安排的短练词", isPresented: $offerFree) {
+        Button("取消", role: .cancel) {}
+        Button("自由练习") {
+          start("short", Array(words.indices.shuffled().prefix(3)))
+          mini = freeMini
+          strip = false
+        }
+      } message: {
+        Text("自由练习会随机抽词，遇到的新词也会计入今天的学习记录。")
+      }
+  }
+  var content: some View {
+    HStack(spacing: 0) {
+      if compact {
+        stripView
+      } else {
+        if !mini {
+          sidebar
+          Divider()
+        }
+        VStack(spacing: 0) {
+          HStack {
+            if page == 6 {
+              Button("暂停") { navigate(0) }.keyboardShortcut(.cancelAction)
+              Spacer()
+              Text(round.quiz ? "选择题测试" : "闪卡练习").fontWeight(.medium)
+            } else {
+              Text(page == 7 ? "本轮完成" : "学习   /   " + pages[page]).foregroundStyle(.secondary)
+            }
             Spacer()
-            Text(round.quiz ? "选择题测试" : "闪卡练习").fontWeight(.medium)
-          } else {
-            Text(page == 7 ? "本轮完成" : "学习   /   " + pages[page]).foregroundStyle(.secondary)
-          }
-          Spacer()
-          Button {
-            if page != 6 { go() }
-            mini.toggle()
-          } label: {
-            Label(mini ? "展开" : "迷你窗", systemImage: "macwindow.on.rectangle")
-          }.keyboardShortcut("m", modifiers: [.command, .shift])
-        }.buttonStyle(.plain).padding(.horizontal, mini ? 18 : 26).padding(.top, mini ? 26 : 18)
-          .padding(.bottom, 12)
-        Group {
-          switch page {
-          case 0: home
-          case 6: practice
-          case 7: done
-          default: details
-          }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, mini ? 20 : 48)
-          .padding(.bottom, mini ? 18 : 32)
-      }.background(Color(nsColor: .windowBackgroundColor).opacity(0.65))
-    }.frame(width: mini ? 420 : 1040, height: mini ? (round.quiz ? 460 : 380) : 700)
+            if mini && !round.quiz {
+              Button(strip ? "固定展开" : "极简") {
+                strip.toggle()
+                hovering = false
+              }
+            }
+            Button {
+              strip = false
+              if page != 6 { go() }
+              mini.toggle()
+            } label: {
+              Label(mini ? "展开" : "迷你窗", systemImage: "macwindow.on.rectangle")
+            }.keyboardShortcut("m", modifiers: [.command, .shift])
+          }.buttonStyle(.plain).padding(.horizontal, mini ? 18 : 26).padding(.top, mini ? 26 : 18)
+            .padding(.bottom, 12)
+          Group {
+            switch page {
+            case 0: home
+            case 6: practice
+            case 7: done
+            default: details
+            }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, mini ? 20 : 48)
+            .padding(.bottom, mini ? 18 : 32)
+        }.background(Color(nsColor: .windowBackgroundColor).opacity(0.65))
+      }
+    }.frame(width: mini ? 420 : 1040, height: compact ? 50 : mini ? (round.quiz ? 460 : 380) : 700)
       .onChange(of: profile) { _, p in
         do { try Store.save(p) } catch { NSAlert(error: error).runModal() }
       }
-      .onChange(of: mini) { _, _ in windowStyle() }
+
       .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) {
-        _ in speech.stopSpeaking(at: .immediate)
+        _ in
+        hovering = false
+        speech.stopSpeaking(at: .immediate)
       }
       .onReceive(
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
@@ -233,26 +386,39 @@ struct Main: View {
       HStack {
         Text("今天").font(.largeTitle.bold())
         Spacer()
+        if !shelf.unfinished.isEmpty {
+          Menu("未完成 · \(shelf.unfinished.count)") {
+            ForEach(shelf.unfinished, id: \.self) { key in
+              if let r = shelf.rounds[key] {
+                Button("\(title(key)) · 剩余 \(r.ids.count-r.index) 词") { enter(key) }
+              }
+            }
+          }.fixedSize()
+        }
         Button(books[book] + "  ›") { navigate(1) }.buttonStyle(.plain)
       }
       ZStack(alignment: .leading) {
         Art()
         VStack(alignment: .leading, spacing: 10) {
-          Text("今日已学   \(total) 词")
-          Text(resume ? "接着上次学" : (planned.isEmpty ? "自由练习" : "学习 \(planned.count) 个词")).font(
-            .system(size: 34, weight: .bold))
-          Text(resume ? "本轮还剩 \(remaining) 词" : (planned.isEmpty ? "暂无计划任务" : "优先复习到期词"))
+          Text("今日已学 \(total) 词   ·   本书到期 \(due) 词")
+          Text(taskName).font(.system(size: 32, weight: .bold))
+          if let key = shelf.unfinished.first, let r = shelf.rounds[key] {
+            Text("\(title(key)) · 还剩 \(r.ids.count-r.index) 词")
+          } else {
+            Text(planned.isEmpty ? "可以自由练习" : "本组 \(routine.count) 词 · 到期优先")
+          }
           Button(action: go) {
-            Label(resume ? "继续学习" : "开始学习", systemImage: "arrow.right").frame(width: 120)
+            Label(resume ? "继续学习" : planned.isEmpty ? "自由练习" : "开始学习", systemImage: "arrow.right")
+              .frame(width: 120)
           }.buttonStyle(ActionStyle()).padding(.top, 13)
         }.foregroundStyle(Color(red: 0.06, green: 0.24, blue: 0.22)).padding(.leading, 36)
       }.frame(height: 250).clipShape(RoundedRectangle(cornerRadius: 24))
       HStack(spacing: 16) {
-        tile("摸鱼一分钟", "快速回忆 3 个词", "bolt", mint) {
-          start("short", Array(words.indices.shuffled().prefix(3)))
+        tile("摸鱼一分钟", sprint.isEmpty ? "自由练习" : "快速回忆 \(sprint.count) 个词", "bolt", mint) {
+          quick(false)
         }
         tile("选择题测试", "看释义，选单词", "list.clipboard", orange) {
-          start("quiz", Array(words.indices.shuffled().prefix(5)), true)
+          start("quiz", Array(words.indices.shuffled().prefix(batch)), true)
         }
       }
       HStack {
@@ -262,7 +428,7 @@ struct Main: View {
       }
       HStack(spacing: 35) {
         ZStack {
-          Circle().stroke(orange, lineWidth: 8)
+          Circle().stroke(total == 0 ? Color.secondary.opacity(0.2) : orange, lineWidth: 8)
           Circle().trim(from: 0, to: CGFloat(stats.fresh) / CGFloat(max(1, total))).stroke(
             mint, lineWidth: 8
           ).rotationEffect(.degrees(-90))
@@ -278,7 +444,8 @@ struct Main: View {
             Spacer()
             Text(goal == 0 ? "计划暂停" : "\(stats.fresh) / \(goal) 词")
           }
-          ProgressView(value: min(1, Double(stats.fresh) / Double(max(1, goal)))).tint(mint)
+          ProgressView(value: goal == 0 ? 0 : min(1, Double(stats.fresh) / Double(max(1, goal))))
+            .tint(mint)
           HStack {
             Text("●").foregroundStyle(orange)
             Text("复习")
@@ -407,8 +574,14 @@ struct Main: View {
         ScrollView {
           LazyVStack(spacing: 12) {
             ForEach(books.indices, id: \.self) { i in
-              tile(books[i], i == book ? "当前词书 · \(words.count) 词" : "切换到此词书", "book.closed", mint)
-              {
+              let count =
+                i < builtIn.count
+                ? builtIn[i].words.count : profile.custom[i - builtIn.count].words.count
+              let info = profile.shelves[i]
+              tile(
+                books[i], "已学 \(info.memory.count) / \(count) · 到期 \(info.dueCount(at:now))",
+                i == book ? "checkmark.circle.fill" : "book.closed", mint
+              ) {
                 profile.book = i
                 navigate(0)
               }
@@ -458,25 +631,45 @@ struct Main: View {
             }
           }
         }.frame(height: 275, alignment: .bottom)
-        Text("今日已答 \(stats.attempts) 题，答对 \(stats.correct) 题。")
+        Text("今日已答 \(stats.attempts) 题，答对 \(stats.correct) 题　·　正确率 \(stats.accuracy)")
+        if weekly.allSatisfy({ $0 == 0 }) { Text("近七天还没有学习记录").foregroundStyle(.secondary) }
       default:
-        Picker("外观", selection: $profile.style) {
-          Text("跟随系统").tag(0)
-          Text("浅色").tag(1)
-          Text("深色").tag(2)
-        }.pickerStyle(.segmented)
-        Stepper("每日新词   \(goal)", value: $profile.goal, in: 0...100, step: 5)
-        Divider()
-        Text("空格显示释义　·　1 忘了　·　2 记住了　·　Esc 暂停")
-        Text("⇧⌘M 切换迷你窗　·　⌘H 隐藏应用")
-        Toggle("迷你窗置顶", isOn: $profile.pinned)
-        Slider(value: $profile.opacity, in: 0.5...1) { Text("迷你窗不透明度") }
-        HStack {
-          Button("导出备份") { export() }
-          Button("恢复备份") { chooseFile(restore: true) }
-          Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
-        }
-        Text("Moyu 1.0 · 学习记录保存在本机").foregroundStyle(.secondary)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            Picker("外观", selection: $profile.style) {
+              Text("跟随系统").tag(0)
+              Text("浅色").tag(1)
+              Text("深色").tag(2)
+            }.pickerStyle(.segmented)
+            Stepper("每日新词   \(goal)", value: $profile.goal, in: 0...100, step: 5)
+            Picker("每组词数", selection: $batch) {
+              ForEach([3, 5, 10], id: \.self) { n in Text("\(n) 词").tag(n) }
+            }.pickerStyle(.segmented)
+            Divider()
+            Picker(
+              "全局唤醒 / 隐藏", selection: Binding(get: { desktop.key }, set: { desktop.changeKey($0) })
+            ) {
+              ForEach(Shortcut.keys.indices, id: \.self) { n in Text(Shortcut.keys[n]).tag(n) }
+            }
+            Toggle(
+              "登录时打开 Moyu", isOn: Binding(get: { desktop.launch }, set: { desktop.setLogin($0) }))
+            if !desktop.message.isEmpty { Text(desktop.message).foregroundStyle(.orange) }
+            Text("空格显示释义　·　1 忘了　·　2 记住了　·　Esc 暂停")
+            Text("⇧⌘M 切换迷你窗　·　⌘H 隐藏应用")
+            Picker("迷你窗位置", selection: $corner) {
+              ForEach(Desktop.corners.indices, id: \.self) { n in Text(Desktop.corners[n]).tag(n) }
+            }
+            Toggle("极简模式移出鼠标后自动收起", isOn: $collapse)
+            Toggle("迷你窗置顶", isOn: $profile.pinned)
+            Slider(value: $profile.opacity, in: 0.5...1) { Text("迷你窗不透明度") }
+            HStack {
+              Button("导出备份") { export() }
+              Button("恢复备份") { chooseFile(restore: true) }
+              Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
+            }
+            Text("Moyu 1.1 · 学习记录保存在本机").foregroundStyle(.secondary)
+          }.padding(4)
+        }.onAppear { desktop.refreshLogin() }
       }
       Spacer()
     }.padding(.top, 22)
