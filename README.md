@@ -11,9 +11,25 @@ Moyu 是一款 macOS 原生离线背词工具。点开菜单栏的小鱼，用�
 
 [下载最新版本](https://github.com/xcouturecc/Moyu/releases/latest) · [版本说明](RELEASE.md) · [许可证](LICENSE)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
+  <img src="docs/screenshots/light.png" width="100%" alt="Moyu 今日学习首页，显示到期复习、短练入口和每日进度">
+</picture>
+
 ## 安装
 
 支持 macOS 14 及以上版本，兼容 Apple Silicon 和 Intel。下载发布页中的 `.dmg`，打开后将 Moyu 拖入「应用程序」。当前版本采用临时签名，未经 Apple 公证，系统可能拦截首次启动。
+
+## 应用截图
+
+在迷你窗里翻闪卡、听写单词，回到「足迹」查看近 16 周的学习记录。以下为 macOS 1.3 实机截图，学习进度使用示例数据。
+
+<p align="center">
+  <img src="docs/screenshots/card.png" width="48%" alt="迷你闪卡与双语例句">
+  <img src="docs/screenshots/listen.png" width="48%" alt="迷你窗听写练习">
+</p>
+
+![学习足迹与近七天统计](docs/screenshots/history.png)
 
 ## 开始学习
 

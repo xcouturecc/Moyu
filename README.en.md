@@ -9,11 +9,27 @@
 
 Moyu is a native, offline vocabulary trainer for macOS. Click the fish in the menu bar to practice three words in a spare minute. Press Esc to pause and pick up where you left off later.
 
-[Download the latest release](https://github.com/xcouturecc/Moyu/releases/latest) · [Release notes in Chinese](RELEASE.md) · [License](LICENSE)
+[Download the latest release](https://github.com/xcouturecc/Moyu/releases/latest) · [Release notes](RELEASE.md) · [License](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
+  <img src="docs/screenshots/light.png" width="100%" alt="Moyu Today with due reviews, practice modes and daily progress">
+</picture>
 
 ## Installation
 
 Moyu runs on macOS 14 or later, on both Apple Silicon and Intel Macs. Open the release’s `.dmg` file and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple, so macOS may block the first launch.
+
+## Screenshots
+
+Review flashcards or take dictation in the mini window, then explore 16 weeks of activity. These screenshots show Moyu 1.3 running on macOS with sample progress.
+
+<p align="center">
+  <img src="docs/screenshots/card.png" width="48%" alt="Mini flashcard with a bilingual example">
+  <img src="docs/screenshots/listen.png" width="48%" alt="Dictation in the mini window">
+</p>
+
+![Activity map and weekly totals](docs/screenshots/history.png)
 
 ## Start learning
 
