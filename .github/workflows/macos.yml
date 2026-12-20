@@ -1,0 +1,48 @@
+name: Moyu macOS
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test, build and verify universal DMG
+        run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Moyu-macOS
+          path: |
+            build/*.dmg
+            build/*.sha256
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Moyu-macOS
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          shasum -a 256 -c "Moyu-${GITHUB_REF_NAME#v}.dmg.sha256"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Moyu for macOS ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE.md *.dmg *.sha256

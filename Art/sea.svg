@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="panorama" viewBox="0 0 750 280" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bde1de"/><stop offset=".62" stop-color="#fff2cf"/></linearGradient>
+<linearGradient id="ocean" x2=".2" y2="1"><stop stop-color="#75c9bd"/><stop offset="1" stop-color="#127777"/></linearGradient>
+<linearGradient id="mist"><stop stop-color="#e6f4e9"/><stop offset=".28" stop-color="#e6f4e9" stop-opacity=".96"/><stop offset=".64" stop-color="#e6f4e9" stop-opacity="0"/></linearGradient>
+<linearGradient id="fin" x2="0" y2="1"><stop stop-color="#f59d48"/><stop offset="1" stop-color="#d85731"/></linearGradient>
+</defs>
+<g stroke="none"><path fill="url(#sky)" d="M0 0h750v280H0z"/>
+<circle cx="553" cy="110" r="73" fill="#fffbdc"/>
+<path fill="#fffdf2" opacity=".76" d="M300 88q25-9 58-6 15-22 47-5 32-4 53 11M591 60q22-7 36-6 15-12 34 0l46 6"/>
+<path fill="#99c4b8" d="M0 88L245 81 336 118 365 111 451 139 530 163 636 118 670 120 750 88V210H0"/>
+<path fill="#5ca69e" d="M750 85L704 106 675 133 640 135 611 155 546 177H750M128 80L325 129 365 153 410 156 481 178H0"/>
+<path fill="url(#ocean)" d="M0 169H750V280H0z"/>
+<path fill="#ffeab2" opacity=".84" d="M500 170h93l-72 5 73 5-91 3 68 6-50 3 70 4-112 3 74-9-57-3 48-7-51-4 61-2z"/>
+<path fill="#24746c" d="M750 142l-48 13-14-4-43 16-27 15-39 6h171"/>
+<path fill="#114f52" d="M750 177l-55 9-42 3-21 10h118"/>
+<g transform="translate(667 93)"><path fill="#fff7e0" d="M2 65l6-45h12l6 45z"/><path fill="#df633d" d="M6 36h16l1 8H5zM3 18 14 8l11 10z"/><path fill="#234d4a" d="M6 18h16v9H6zM3 26h22v3H3zM12 53h5v12h-5z"/><path fill="#ffe8a3" d="M10 19h8v6h-8z"/></g>
+<g stroke="#fffedd" opacity=".82" stroke-width="2"><path d="M336 187h45m-10 15h38m215 12h48m-56-8h18m-150 16h43m-73-4h15m222-8h26"/></g>
+<path fill="#197c78" d="M0 246Q310 162 478 234T750 215V280H0"/>
+<path fill="#075959" d="M280 280Q418 214 535 247T750 228V280"/>
+<path fill="#0a484a" d="M507 280Q659 253 750 248v32"/>
+<path fill="url(#mist)" d="M0 0h750v280H0z"/>
+<g fill="#ffffed"><path d="M404 195q-10-25-23-24l13 14-18 2zM415 194q6-23 21-24l-11 13 15 4z"/><circle cx="401" cy="163" r="4"/><circle cx="384" cy="151" r="2"/></g>
+<path stroke="#426f67" stroke-width="2" fill="none" d="M433 60q7-1 12 5 3-8 11-9m12-14q5-2 9 3 3-6 9-6"/>
+</g></svg>
