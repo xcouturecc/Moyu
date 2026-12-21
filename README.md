@@ -9,7 +9,7 @@
 <p align="center">Mac 菜单栏练 3 个词，iPhone 闪卡随手复习。<br>
 12 本离线词书 · 间隔复习 · 无需账号</p>
 <p align="center">
-  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1"><strong>下载 macOS 1.5.1</strong></a> ·
+  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2"><strong>下载 macOS 1.5.2</strong></a> ·
   <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>下载 iOS 1.0.1 IPA</strong></a>
 </p>
 
@@ -28,7 +28,7 @@
 
 | 平台 | 系统要求 | 获取方式 |
 | --- | --- | --- |
-| macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [更新说明](RELEASE.md) |
+| macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2) · [更新说明](RELEASE.md) |
 | iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [版本说明](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** 打开 DMG，将 Moyu 拖入「应用程序」。当前采用临时签名，未经 Apple 公证，首次打开时系统可能拦截。
