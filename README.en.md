@@ -29,11 +29,11 @@
 | Platform | Requirements | Get Moyu |
 | --- | --- | --- |
 | macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [Release notes](RELEASE.md) |
-| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS branch](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS) |
+| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** — Open the DMG and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
 
-**iPhone** — Sign in to GitHub and download `Moyu-iOS-unsigned` under **Artifacts** on the build page. Extract the outer ZIP, then sign the enclosed IPA with your own signing tool before installing it. Artifacts expire. You can rebuild the IPA from the iOS branch.
+**iPhone** — Sign in to GitHub and download `Moyu-iOS-unsigned` under **Artifacts** on the build page. Extract the outer ZIP, then sign the enclosed IPA with your own signing tool before installing it. Artifacts expire. You can rebuild the IPA from the main branch.
 
 The interface is in Simplified Chinese. Progress stays on each device without automatic sync. Before re-signing or uninstalling, export your progress from 我的 and save it outside the app folder.
 
@@ -45,7 +45,7 @@ Start flashcards or a multiple-choice quiz in 今天. Pause and return to the sa
   <img src="docs/screenshots/ios/light.png" width="36%" alt="iPhone in light mode">
   <img src="docs/screenshots/ios/dark.png" width="36%" alt="iPhone in dark mode">
 </p>
-<p align="center"><sub>iOS 1.0.1 · iPhone Simulator · Light and dark appearances</sub></p>
+<p align="center"><sub>iOS 1.0.1 · App screenshots · Light and dark modes</sub></p>
 
 ## Mac · Study between tasks
 
@@ -143,7 +143,7 @@ Use 设置 → 查看备份目录 to find local copies made before upgrading 1.0
 
 **macOS** — Install Xcode 16 or later and run `./build.sh` from the repository root. The script checks the decks and learning logic, then writes a universal app, a DMG and a SHA-256 checksum to `build/`. GitHub Actions builds on pushes and pull requests to main and publishes on version tags.
 
-**iOS** — Switch to the [ios-1.0.1 branch](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS). Open `iOS/Moyu.xcodeproj` in Xcode 26 or later, or run `./iOS/build.sh` from the repository root. The unsigned IPA and SHA-256 checksum are written to `build/ios/`.
+**iOS** — Open `iOS/Moyu.xcodeproj` in Xcode 26 or later, or run `./iOS/build.sh` from the repository root. The unsigned IPA and SHA-256 checksum are written to `build/ios/`.
 
-<p align="center"><a href="https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS">iOS source</a> ·
+<p align="center"><a href="https://github.com/xcouturecc/Moyu/tree/main/iOS">iOS source</a> ·
   <a href="LICENSE">License</a></p>

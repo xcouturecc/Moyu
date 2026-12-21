@@ -1,0 +1,29 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+ B00000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = file; path = "../Art/moyu.db"; sourceTree = SOURCE_ROOT;};
+ B00000000000000000000004 = {isa = PBXBuildFile; fileRef = B00000000000000000000003;};
+ B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../Sources/Learning.swift"; sourceTree = SOURCE_ROOT;};
+ B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000001;};
+ A00000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = YES;}; buildConfigurationList = A00000000000000000000008; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans",en,Base); mainGroup = A00000000000000000000002; preferredProjectObjectVersion = 77; productRefGroup = A00000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000006,);};
+ A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000010,B00000000000000000000003,B00000000000000000000001,A00000000000000000000004,A00000000000000000000003,); sourceTree = "<group>";};
+ A00000000000000000000003 = {isa = PBXGroup; name = Products; children = (A00000000000000000000005,); sourceTree = "<group>";};
+ A00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>";};
+ A00000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Moyu.app; sourceTree = BUILT_PRODUCTS_DIR;};
+ A00000000000000000000006 = {isa = PBXNativeTarget; name = Moyu; productName = Moyu; productReference = A00000000000000000000005; productType = "com.apple.product-type.application"; buildConfigurationList = A00000000000000000000009; buildPhases = (A00000000000000000000007,A0000000000000000000000E,A0000000000000000000000F,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A00000000000000000000004,);};
+ A00000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000002,); runOnlyForDeploymentPostprocessing = 0;};
+ A0000000000000000000000E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ A0000000000000000000000F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000004,); runOnlyForDeploymentPostprocessing = 0;};
+ A00000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000A,A0000000000000000000000B,); defaultConfigurationName = Release; defaultConfigurationIsVisible = 0;};
+ A00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000C,A0000000000000000000000D,); defaultConfigurationName = Release; defaultConfigurationIsVisible = 0;};
+ A0000000000000000000000A = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};};
+ A0000000000000000000000B = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0;};};
+ A0000000000000000000000C = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A00000000000000000000010; buildSettings = {};};
+ A0000000000000000000000D = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A00000000000000000000010; buildSettings = {};};
+ A00000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Moyu.xcconfig; sourceTree = "<group>";};
+ };
+ rootObject = A00000000000000000000001;
+}

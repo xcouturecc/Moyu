@@ -29,11 +29,11 @@
 | 平台 | 系统要求 | 获取方式 |
 | --- | --- | --- |
 | macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [更新说明](RELEASE.md) |
-| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [独立分支](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS) |
+| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** 打开 DMG，将 Moyu 拖入「应用程序」。当前采用临时签名，未经 Apple 公证，首次打开时系统可能拦截。
 
-**iPhone** 登录 GitHub，在构建页底部的 **Artifacts** 下载 `Moyu-iOS-unsigned`。解压外层 ZIP，把里面的 `.ipa` 导入自己的签名工具，签名后安装。构建产物有保留期限，过期后可从 iOS 分支自行构建。
+**iPhone** 登录 GitHub，在构建页底部的 **Artifacts** 下载 `Moyu-iOS-unsigned`。解压外层 ZIP，把里面的 `.ipa` 导入自己的签名工具，签名后安装。构建产物有保留期限，过期后可从主分支自行构建。
 
 两端分别保存学习进度，暂不自动同步。换签或卸载前，请先在 iPhone「我的」里导出学习记录，保存到应用目录之外。
 
@@ -45,7 +45,7 @@
   <img src="docs/screenshots/ios/light.png" width="36%" alt="iPhone 浅色模式">
   <img src="docs/screenshots/ios/dark.png" width="36%" alt="iPhone 深色模式">
 </p>
-<p align="center"><sub>iOS 1.0.1 · iPhone 模拟器截图 · 浅色与深色</sub></p>
+<p align="center"><sub>iOS 1.0.1 · 实际界面 · 浅色与深色模式</sub></p>
 
 ## Mac · 工作间隙背词
 
@@ -151,7 +151,7 @@ tide	潮汐
 
 **macOS** — 安装 Xcode 16 或更高版本，在仓库根目录运行 `./build.sh`。脚本检查词库和学习逻辑，将通用应用、DMG 和 SHA-256 校验文件写入 `build/`。GitHub Actions 在主分支推送及拉取请求时构建，推送版本标签时发布。
 
-**iOS** — 切换到 [ios-1.0.1 分支](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS)，使用 Xcode 26 或更高版本打开 `iOS/Moyu.xcodeproj`，或在仓库根目录运行 `./iOS/build.sh`。未签名 IPA 和 SHA-256 校验文件位于 `build/ios/`。
+**iOS** — 使用 Xcode 26 或更高版本打开 `iOS/Moyu.xcodeproj`，或在仓库根目录运行 `./iOS/build.sh`。未签名 IPA 和 SHA-256 校验文件位于 `build/ios/`。
 
-<p align="center"><a href="https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS">iOS 源码</a> ·
+<p align="center"><a href="https://github.com/xcouturecc/Moyu/tree/main/iOS">iOS 源码</a> ·
   <a href="LICENSE">许可证</a></p>
