@@ -36,6 +36,11 @@ extension View {
 struct Root: View {
   @Bindable var m: Study
   @State private var tab = 0
+  @State private var clockChange = 0
+  private var clockKey: [Int] {
+    guard phase == .active, !m.showing, !m.loading, tab == 0 || tab == 2 else { return [] }
+    return [tab, m.book, clockChange]
+  }
   @Environment(\.scenePhase) var phase
   var body: some View {
     TabView(selection: $tab) {
@@ -48,7 +53,13 @@ struct Root: View {
     }
     .fullScreenCover(isPresented: $m.showing) { Practice().interactiveDismissDisabled() }
     .preferredColorScheme(m.profile.style == 0 ? nil : m.profile.style == 1 ? .light : .dark)
-    .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { m.now = $0 }
+    .task(id: clockKey) {
+      guard !clockKey.isEmpty else { return }
+      await m.refreshClock(home: tab == 0)
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+      _ in clockChange += 1
+    }
     .disabled(m.loading)
     .overlay {
       if m.loading {
@@ -106,10 +117,11 @@ struct SavedWords: View {
   let wrong: Bool
   @State private var query = ""
   var body: some View {
-    let ids = (wrong ? m.shelf.wrong : m.shelf.saved).sorted().filter {
-      query.isEmpty || m.words[$0].en.localizedCaseInsensitiveContains(query)
-        || m.words[$0].zh.contains(query)
-    }
+    let words = m.words
+    let ids = (wrong ? m.shelf.wrong : m.shelf.saved).filter {
+      query.isEmpty || words[$0].en.localizedCaseInsensitiveContains(query)
+        || words[$0].zh.contains(query)
+    }.sorted()
     List {
       if !ids.isEmpty { Button("练习这组词") { m.begin(wrong ? "listWrong" : "listSaved", ids: ids) } }
       ForEach(ids, id: \.self) { i in

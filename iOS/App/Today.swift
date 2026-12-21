@@ -46,9 +46,10 @@ struct Today: View {
   }
   var hero: some View {
     let key = m.shelf.unfinished.first
-    let ready = m.planned.count
+    let due = m.due
+    let ready = m.readyCount(due: due)
     return VStack(alignment: .leading, spacing: 9) {
-      Label("到期 \(m.due) 词", systemImage: "clock").font(.subheadline.weight(.medium))
+      Label("到期 \(due) 词", systemImage: "clock").font(.subheadline.weight(.medium))
       Text(key != nil ? "接着上次学" : ready > 0 ? "练习 \(ready) 个词" : m.goal == 0 ? "新词已暂停" : "今日计划完成")
         .font(.title.bold())
       if let key, let round = m.shelf.rounds[key] {

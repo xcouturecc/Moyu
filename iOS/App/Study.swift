@@ -14,6 +14,8 @@ let modes = [
   // Index of the bundled, deduplicated word lists. Validate before using saved indices.
   static let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
   private let writer = DispatchQueue(label: "moyu.profile", qos: .userInitiated)
+  private let lock = NSLock()
+  @ObservationIgnored private var pendingSave: Profile?
   private(set) var words: [Word]
   var loading = false
   private static func loadBook(_ index: Int) throws -> [Word] {
@@ -26,6 +28,10 @@ let modes = [
   }
   @MainActor func select(_ index: Int, restore: Profile? = nil) async -> Bool {
     guard !loading else { return false }
+    if index == book {
+      if let restore { return commit(restore) }
+      return true
+    }
     loading = true
     defer { loading = false }
     do {
@@ -45,7 +51,11 @@ let modes = [
   var showing = false
   var message: String?
   var now = Date()
-  let voice = AVSpeechSynthesizer()
+  @ObservationIgnored private var voice: AVSpeechSynthesizer?
+  func stopSpeech(release: Bool = false) {
+    voice?.stopSpeaking(at: .immediate)
+    if release { voice = nil }
+  }
   init() throws {
     let file = Self.file
     try FileManager.default.createDirectory(
@@ -67,7 +77,29 @@ let modes = [
   }
   var today: Date { Calendar.current.startOfDay(for: now) }
   var day: Day { profile.days[today] ?? Day() }
-  var due: Int { shelf.dueCount(at: now) }
+  var due: Int {
+    let date = now
+    return shelf.memory.values.reduce(into: 0) { if $1.due <= date { $0 += 1 } }
+  }
+  func readyCount(due: Int) -> Int {
+    let fresh = min(max(0, goal - day.fresh), words.count - shelf.memory.count)
+    return min(batch, due + fresh)
+  }
+  @MainActor func refreshClock(home: Bool) async {
+    while !Task.isCancelled {
+      let date = Date()
+      now = date
+      guard let midnight = Calendar.current.dateInterval(of: .day, for: date)?.end else { return }
+      var wake = midnight
+      if home {
+        for item in shelf.memory.values where item.due > date && item.due < wake {
+          wake = item.due
+        }
+      }
+      do { try await Task.sleep(for: .seconds(max(0.1, wake.timeIntervalSinceNow))) }
+      catch { return }
+    }
+  }
   var sprint: [Int] { shelf.sprint(count: words.count, allowance: goal - day.fresh, now: now) }
   var planned: [Int] {
     shelf.queue(count: words.count, limit: batch, newLimit: goal - day.fresh, now: now)
@@ -77,7 +109,18 @@ let modes = [
   }
   @discardableResult func commit(_ p: Profile) -> Bool {
     profile = p
-    writer.async { [weak self] in
+    // Keep only the newest queued snapshot while an earlier write is in flight.
+    let enqueue = lock.withLock {
+      let empty = pendingSave == nil
+      pendingSave = p
+      return empty
+    }
+    guard enqueue else { return true }
+    writer.async { [self] in
+      guard let p = lock.withLock({ () -> Profile? in
+        defer { pendingSave = nil }
+        return pendingSave
+      }) else { return }
       do { try JSONEncoder().encode(p).write(to: Study.file, options: .atomic) } catch {
         DispatchQueue.main.async { [weak self] in self?.message = "进度未写入磁盘，请检查可用空间并导出备份。" }
       }
@@ -122,20 +165,22 @@ let modes = [
       resume(key)
       return
     }
-    begin("daily", ids: planned.isEmpty ? randomGroup() : planned)
+    let ids = planned
+    begin("daily", ids: ids.isEmpty ? randomGroup() : ids)
   }
   func read() {
     guard remaining > 0 else { return }
-    voice.stopSpeaking(at: .immediate)
+    stopSpeech()
     let line = AVSpeechUtterance(string: words[current].en)
     line.voice = AVSpeechSynthesisVoice(language: book >= 10 ? "ja-JP" : "en-US")
-    voice.speak(line)
+    if voice == nil { voice = AVSpeechSynthesizer() }
+    voice?.speak(line)
   }
   func answer(_ good: Bool, pick: Int? = nil) {
     guard remaining > 0, round.pick == nil, round.quiz ? pick != nil : round.revealed else {
       return
     }
-    voice.stopSpeaking(at: .immediate)
+    stopSpeech()
     now = Date()
     var next = profile
     var r = round

@@ -1,10 +1,10 @@
-## Moyu for iPhone 1.0.1
+## Moyu for iPhone 1.0.2
 
-**下载下方 Assets 中的 `Moyu-iOS-1.0.1-unsigned.ipa`，用自己的签名工具签名后安装。** 支持 iOS 17 及以上版本。升级前请在「我的」导出学习记录，并尽量沿用原签名身份和应用标识。
+**下载下方 Assets 中的 `Moyu-iOS-1.0.2-unsigned.ipa`，用自己的签名工具签名后安装。** 支持 iOS 17 及以上版本。升级前请在「我的」导出学习记录，并尽量沿用原签名身份和应用标识。
 
-- 内置 12 本离线词书，支持闪卡、选择题、错词收藏、暂停续学和本地备份。
-- 移除切换应用时的纯色遮罩，可在「我的」开启多任务预览模糊。
-- 适配 iOS 26 原生玻璃控件，按需加载词书，后台串行保存进度。
+- 首页按下一次复习到期时间和跨天时间刷新，离开首页或进入后台后停止首页计时。
+- 首页统计不再排序全部到期词，开始学习时才生成练习队列。
+- 首次发音时初始化语音引擎，离开练习后释放。合并排队等待写入的进度，减少连续答题时的磁盘操作。
 
 [查看实际界面](https://github.com/xcouturecc/Moyu/blob/main/README.md) · [macOS 下载](https://github.com/xcouturecc/Moyu/releases/latest)
 
@@ -12,4 +12,4 @@
 
 Download the **unsigned IPA** under Assets, sign it with your own signing tool and install it on an iPhone running iOS 17 or later. Export your progress before upgrading. The app interface is in Simplified Chinese.
 
-This version includes 12 offline decks, flashcards, quizzes, spaced review and local backups. It removes the solid overlay during app switching, adds optional preview blur and uses native Liquid Glass controls on iOS 26. Decks load on demand and progress saves in the background.
+The dashboard refreshes when reviews become due or the day changes. Review sorting now runs when practice starts. Speech resources load on demand, and queued saves are combined to reduce disk writes.

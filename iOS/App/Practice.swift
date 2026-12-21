@@ -45,9 +45,9 @@ struct Practice: View {
       }
     }
     .studyError(m)
-    .onDisappear { m.voice.stopSpeaking(at: .immediate) }
+    .onDisappear { m.stopSpeech(release: true) }
     .onChange(of: phase) { _, state in
-      if state != .active { m.voice.stopSpeaking(at: .immediate) }
+      if state != .active { m.stopSpeech(release: true) }
     }
     .previewPrivacy(phase)
   }
