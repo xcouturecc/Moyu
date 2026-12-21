@@ -1,0 +1,61 @@
+name: Moyu iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'ios-*']
+    paths:
+      - 'iOS/**'
+      - 'Sources/Learning.swift'
+      - 'Art/moyu.db'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./iOS/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Moyu-iOS-unsigned
+          path: |
+            build/ios/*.ipa
+            build/ios/*.sha256
+          if-no-files-found: error
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check shared learning logic
+        run: |
+          swiftc -swift-version 5 -parse-as-library Sources/Learning.swift Sources/Exchange.swift Tests/Checks.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+      - name: Launch on an available iPhone
+        run: |
+          set -euo pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")];print(next((d for d in devices if d["name"]=="iPhone 16"),devices[-1])["udid"])')
+          xcrun simctl boot "$id"
+          xcodebuild -project iOS/Moyu.xcodeproj -scheme Moyu -destination "platform=iOS Simulator,id=$id" -derivedDataPath build/preview -configuration Debug build
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/preview/Build/Products/Debug-iphonesimulator/Moyu.app
+          bundle=com.xcouturecc.moyu.ios
+          xcrun simctl launch "$id" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+          sleep 10
+          for theme in light dark; do
+            xcrun simctl ui "$id" appearance "$theme"
+            sleep 3
+            xcrun simctl io "$id" screenshot "build/$theme.png"
+          done
+          xcrun simctl terminate "$id" "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-preview
+          path: build/*.png
+          if-no-files-found: error
