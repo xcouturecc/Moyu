@@ -4,40 +4,69 @@
     <img src="Art/logo-light.svg" width="96" height="96" alt="Moyu">
   </picture>
 </p>
-<h1 align="center">Moyu · Vocabulary for macOS</h1>
+<h1 align="center">Moyu · Vocabulary for Mac and iPhone</h1>
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+<p align="center">Review three words from the Mac menu bar or practice with flashcards on iPhone.<br>
+12 offline decks · Spaced repetition · No account required</p>
+<p align="center">
+  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1"><strong>Get macOS 1.5.1</strong></a> ·
+  <a href="https://github.com/xcouturecc/Moyu/actions/runs/50732010586"><strong>iOS 1.0.1 unsigned IPA</strong></a>
+</p>
 
-Moyu is a native, offline vocabulary trainer for macOS. Click the fish in the menu bar to practice three words in a spare minute. Press Esc to pause and pick up where you left off later.
-
-[Download the latest release](https://github.com/xcouturecc/Moyu/releases/latest) · [Release notes](RELEASE.md) · [License](LICENSE)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
-  <img src="docs/screenshots/light.png" width="100%" alt="Moyu Today with due reviews, practice modes and daily progress">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
+    <img src="docs/screenshots/light.png" width="74%" alt="Today's practice and progress on Mac">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ios/dark.png">
+    <img src="docs/screenshots/ios/light.png" width="24%" alt="Today's practice and due words on iPhone">
+  </picture>
+</p>
 
 ## Installation
 
-Moyu runs on macOS 14 or later, on both Apple Silicon and Intel Macs. Open the release’s `.dmg` file and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple, so macOS may block the first launch.
+| Platform | Requirements | Get Moyu |
+| --- | --- | --- |
+| macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [Release notes](RELEASE.md) |
+| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS branch](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS) |
 
-## Screenshots
+**Mac** — Open the DMG and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
 
-Review flashcards or take dictation in the mini window, then explore 16 weeks of activity. These screenshots show Moyu 1.3 running on macOS with sample progress.
+**iPhone** — Sign in to GitHub and download `Moyu-iOS-unsigned` under **Artifacts** on the build page. Extract the outer ZIP, then sign the enclosed IPA with your own signing tool before installing it. Artifacts expire. You can rebuild the IPA from the iOS branch.
+
+The interface is in Simplified Chinese. Progress stays on each device without automatic sync. Before re-signing or uninstalling, export your progress from 我的 and save it outside the app folder.
+
+## iPhone · Review on the go
+
+Start flashcards or a multiple-choice quiz in 今天. Pause and return to the same word later. Find mistakes and favorites in 词库 and check the past seven days in 足迹.
 
 <p align="center">
-  <img src="docs/screenshots/card.png" width="48%" alt="Mini flashcard with a bilingual example">
-  <img src="docs/screenshots/listen.png" width="48%" alt="Dictation in the mini window">
+  <img src="docs/screenshots/ios/light.png" width="36%" alt="iPhone in light mode">
+  <img src="docs/screenshots/ios/dark.png" width="36%" alt="iPhone in dark mode">
 </p>
+<p align="center"><sub>iOS 1.0.1 · iPhone Simulator · Light and dark appearances</sub></p>
 
-![Activity map and weekly totals](docs/screenshots/history.png)
+## Mac · Study between tasks
 
-## Start learning
+Click the menu bar fish, press Space to reveal the meaning, then press 1 for forgotten or 2 for remembered. Each batch includes up to three words. Due reviews come first, followed by new words within your daily allowance.
+
+Press ⌃⌥M to show or hide the mini window. Choose 极简一行 to reveal meanings on hover and collapse the window when you move away.
+
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="44%" alt="Menu bar practice">
+  <img src="docs/screenshots/card.png" width="46%" alt="Mini flashcard">
+</p>
+<p align="center"><sub>Menu bar practice and mini flashcards · Mac screenshots use sample data</sub></p>
+
+## Mac guide
+
+<details>
+<summary><strong>Getting started and keyboard shortcuts</strong></summary>
 
 On first launch, choose a deck, daily goal and batch size or skip setup. Moyu skips the guide for existing profiles. Reopen it from 设置 → 重新查看入门引导.
 
 <p align="center"><img src="docs/screenshots/welcome.png" width="510" alt="Moyu 1.5.1 welcome guide"></p>
-
-The app interface is in Simplified Chinese.
 
 1. Choose a deck in 词库 (Library). Set a daily new-word goal in 设置 (Settings). The goal applies across all decks.
 2. Open 今天 (Today) and choose a batch size of 3, 5 or 10 in Settings. Due reviews come first. You can also start a short session or a multiple-choice quiz.
@@ -55,30 +84,36 @@ Due mistakes come first. Correct answers during early practice count toward accu
 | Hide Moyu | ⌘H |
 | Quit | ⌘Q |
 
-## Spelling, dictation and review schedules
+</details>
 
-Choose 拼写练习 to spell from a definition or 听写练习 to type what you hear. Click Play or press ⌘R for system speech. Press Return to submit. Case and extra spaces are ignored. 不会 marks a mistake. Open 详情 after answering or revealing a card, or from favorites and mistakes.
-
-足迹 covers the last 112 days in seven-day columns. Today is at the bottom right. Select a day to see its totals and accuracy. In 设置 choose intensive (1, 2, 4, 7, 14, 30 days), standard (1, 3, 7, 14, 30, 60) or relaxed (2, 5, 10, 20, 40, 90). Retry delays are 5, 10, 20 or 30 minutes. Changes leave existing due dates intact.
-
-## Study between tasks
-
-<p align="center"><img src="docs/screenshots/menu.png" width="326" alt="Moyu 1.5.1 menu bar flashcard"></p>
-
-Click the menu bar fish, press Space to reveal the meaning, then press 1 for forgotten or 2 for remembered. Each batch includes up to three words. Due reviews come first, followed by new words within your daily allowance.
+<details>
+<summary><strong>Menu bar, reminders and privacy</strong></summary>
 
 - **Reminders** are off by default. Choose 5, 15, 30 or 60 minutes. When Moyu is in the background and a word is available, a six-second banner appears without taking keyboard focus.
 - **Save selected text** in apps that support macOS Services. Select a word and choose Services → 收藏到 Moyu. Moyu checks the current deck first, then other local decks. Only matching entries are saved.
 - **Privacy mode** hides the study window and pauses reminders and selection capture. Click the fish to exit. This is a temporary cover, not an access lock.
 - **Updates** can be checked manually in Settings. Optional automatic checks run at launch and every 24 hours. Moyu downloads the new DMG from GitHub and verifies its SHA-256. Open the installer, quit Moyu and drag the app into Applications. No study history or selected text is sent to GitHub.
-
-
 - Press ⌃⌥M to show or hide the study window. Change or disable the global shortcut in Settings. Launch at login is off by default.
-- Start up to three words from the menu bar. Due words take priority and unanswered words in paused sessions are excluded.
 - Select 极简一行 for a single line. Hover to reveal the meaning and move away to collapse it automatically. The mini window remembers its position and can dock in a corner.
 - Resume the most recent session from Today or choose another unfinished session.
 
-## Decks and imports
+</details>
+
+<details>
+<summary><strong>Spelling, dictation and activity</strong></summary>
+
+Choose 拼写练习 to spell from a definition or 听写练习 to type what you hear. Click Play or press ⌘R for system speech. Press Return to submit. Case and extra spaces are ignored. 不会 marks a mistake. Open 详情 after answering or revealing a card, or from favorites and mistakes.
+
+足迹 covers the last 112 days in seven-day columns. Today is at the bottom right. Select a day to see its totals and accuracy. In 设置 choose intensive (1, 2, 4, 7, 14, 30 days), standard (1, 3, 7, 14, 30, 60) or relaxed (2, 5, 10, 20, 40, 90). Retry delays are 5, 10, 20 or 30 minutes. Changes leave existing due dates intact.
+
+<p align="center"><img src="docs/screenshots/listen.png" width="320" alt="Dictation"></p>
+
+![Activity map and weekly totals](docs/screenshots/history.png)
+
+</details>
+
+<details>
+<summary><strong>Deck management and import formats</strong></summary>
 
 The 12 built-in decks cover CET-4, CET-6, the Chinese postgraduate entrance exam, IELTS, TOEFL, GRE, GMAT, SAT, TEM-4, TEM-8, Japanese kana and intermediate Standard Japanese. The vocabulary database comes from the original repository’s `moyu.db`. Third-party content belongs to its respective rights holders.
 
@@ -93,12 +128,22 @@ shore	海岸
 tide	潮汐
 ```
 
-## Local data and backups
+</details>
+
+<details>
+<summary><strong>Local data and backups</strong></summary>
 
 Moyu saves progress in `~/Library/Application Support/com.xcouturecc.moyu.mac/profile.json`. Export a full JSON backup from Settings to preserve decks and progress. Check the deck and study day counts before replacing the current profile. Import single-deck JSON in Library.
 
 Use 设置 → 查看备份目录 to find local copies made before upgrading 1.0 or 1.1 data, deleting a deck or restoring a backup. Older builds cannot read 1.2 profiles. Keep the `before-upgrade-` copy for downgrades.
 
+</details>
+
 ## Build from source
 
-Install Xcode 16 or later and run `./build.sh` from the repository root. The script checks the decks and learning logic, then writes a universal app, a DMG and a SHA-256 checksum to `build/`. GitHub Actions builds on pushes and pull requests to main and publishes on version tags.
+**macOS** — Install Xcode 16 or later and run `./build.sh` from the repository root. The script checks the decks and learning logic, then writes a universal app, a DMG and a SHA-256 checksum to `build/`. GitHub Actions builds on pushes and pull requests to main and publishes on version tags.
+
+**iOS** — Switch to the [ios-1.0.1 branch](https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS). Open `iOS/Moyu.xcodeproj` in Xcode 26 or later, or run `./iOS/build.sh` from the repository root. The unsigned IPA and SHA-256 checksum are written to `build/ios/`.
+
+<p align="center"><a href="https://github.com/xcouturecc/Moyu/tree/ios-1.0.1/iOS">iOS source</a> ·
+  <a href="LICENSE">License</a></p>
