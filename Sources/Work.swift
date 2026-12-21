@@ -62,28 +62,45 @@ extension Desktop {
     for name in [NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.didWakeNotification] {
       center.addObserver(self, selector: #selector(resumeSession(_:)), name: name, object: nil)
     }
-    clock = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-      Task { @MainActor in self?.tick(Date()) }
-    }
+    scheduleUpdate()
+  }
+  func scheduleUpdate() {
+    updateClock?.invalidate()
+    updateClock = nil
+    guard automatic else { return }
+    check()
     updateClock = Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in
       Task { @MainActor in if self?.automatic == true { self?.check() } }
     }
-    if automatic { check() }
+    updateClock?.tolerance = 120
   }
   @objc func suspend(_ notification: Notification) {
     sessionLocked = true
-    toast?.orderOut(nil)
+    schedule()
   }
   @objc func resumeSession(_ notification: Notification) {
     sessionLocked = false
     schedule()
   }
   func schedule() {
+    dismissToast?.cancel()
+    dismissToast = nil
     toast?.orderOut(nil)
-    dueReminder = reminder > 0 ? Date().addingTimeInterval(Double(reminder) * 60) : .distantFuture
+    toast = nil
+    clock?.invalidate()
+    clock = nil
+    guard [5, 15, 30, 60].contains(reminder), !sessionLocked, !privateMode else { return }
+    clock = Timer.scheduledTimer(withTimeInterval: Double(reminder) * 60, repeats: false) {
+      [weak self] timer in
+      Task { @MainActor in
+        guard let self, self.clock === timer else { return }
+        self.tick(Date())
+      }
+    }
+    clock?.tolerance = 2
   }
   func tick(_ now: Date) {
-    guard reminder > 0, now >= dueReminder else { return }
+    guard reminder > 0 else { return }
     schedule()
     guard !privateMode, !sessionLocked, !menuOpen, !NSApp.isActive,
       let id = candidates(now).first
@@ -112,15 +129,19 @@ extension Desktop {
         .regularMaterial, in: RoundedRectangle(cornerRadius: 16)))
     toast = panel
     panel.orderFrontRegardless()
-    dismissToast = Task { @MainActor [weak panel] in
+    dismissToast = Task { @MainActor [weak self, weak panel] in
       try? await Task.sleep(for: .seconds(6))
-      if !Task.isCancelled { panel?.orderOut(nil) }
+      if !Task.isCancelled {
+        panel?.orderOut(nil)
+        self?.toast = nil
+        self?.dismissToast = nil
+      }
     }
   }
   func conceal() {
     privateMode = true
     notice = ""
-    toast?.orderOut(nil)
+    schedule()
     NSApp.hide(nil)
   }
   func unlock() {
@@ -158,15 +179,17 @@ struct StudyMenu: View {
               height: 54)
             HStack {
               ForEach([false, true], id: \.self) { ok in
-                Button(ok ? "记住了" : "忘了") {
+                Button(ok ? "2  记住了" : "1  忘了") {
                   if desktop.grade(id, book: book, ok: ok) { answered += 1 }
                   shown = false
                   now = Date()
-                }.buttonStyle(ActionStyle(filled: ok))
+                }.buttonStyle(ActionStyle(filled: ok)).keyboardShortcut(
+                  ok ? "2" : "1", modifiers: [])
               }
             }
           } else {
-            Button("显示释义") { shown = true }.buttonStyle(ActionStyle())
+            Button("显示释义    Space") { shown = true }.buttonStyle(ActionStyle()).keyboardShortcut(
+              .space, modifiers: [])
           }
         } else {
           Text(answered > 0 ? "本轮已练 \(answered) 词" : "暂无待学词，可继续未完成的练习").font(.headline)
@@ -228,8 +251,20 @@ enum ReleaseDownload {
     let file = "Moyu-" + version + ".dmg"
     let base = "https://github.com/xcouturecc/Moyu/releases/download/v" + version + "/" + file
     let sum = try await fetch(base + ".sha256")
-    let bytes = try await fetch(base)
-    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    guard let source = URL(string: base) else { throw URLError(.badURL) }
+    let (temporary, response) = try await URLSession.shared.download(from: source)
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else {
+      throw URLError(.badServerResponse)
+    }
+    let reader = try FileHandle(forReadingFrom: temporary)
+    defer { try? reader.close() }
+    var hasher = SHA256()
+    while let block = try reader.read(upToCount: 256 * 1024), !block.isEmpty {
+      try Task.checkCancellation()
+      hasher.update(data: block)
+    }
+    let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
     guard
       String(decoding: sum, as: UTF8.self).split(whereSeparator: { $0.isWhitespace }) == [
         Substring(digest), Substring(file),
@@ -238,7 +273,11 @@ enum ReleaseDownload {
     let folder = Store.directory.appendingPathComponent("Updates", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let url = folder.appendingPathComponent(file)
-    try bytes.write(to: url, options: .atomic)
+    if FileManager.default.fileExists(atPath: url.path) {
+      _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+    } else {
+      try FileManager.default.moveItem(at: temporary, to: url)
+    }
     return url
   }
 }
@@ -254,7 +293,8 @@ extension Desktop {
           "https://api.github.com/repos/xcouturecc/Moyu/releases/latest")
         let latest = try JSONDecoder().decode(ReleaseDownload.Release.self, from: data)
         let current =
-          Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4"
+          Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+          ?? "1.5.1"
         guard let v = Versions.newer(latest.tag_name, than: current) else {
           status = "当前已是最新版"
           package = nil

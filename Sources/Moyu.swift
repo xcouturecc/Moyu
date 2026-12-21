@@ -109,8 +109,20 @@ struct Main: View {
     mini = small
     strip = false
   }
+  func finishGuide(_ choice: GuideChoice?) {
+    desktop.welcome = false
+    UserDefaults.standard.set(true, forKey: "guideSeen")
+    guard let choice, books.indices.contains(choice.book) else { return }
+    var updated = profile
+    updated.book = choice.book
+    updated.goal = choice.goal
+    profile = updated
+    batch = choice.batch
+    navigate(0)
+  }
   func handle(_ request: Desktop.Command?) {
     guard let request else { return }
+    if desktop.welcome { finishGuide(nil) }
     desktop.command = nil
     switch request {
     case .today: navigate(0)
@@ -261,6 +273,13 @@ struct Main: View {
           handle(desktop.command)
         }
       )
+      .sheet(isPresented: $desktop.welcome) {
+        WelcomeGuide(
+          names: books, choice: GuideChoice(book: book, goal: goal, batch: batch),
+          finish: finishGuide
+        )
+        .interactiveDismissDisabled()
+      }
       .sheet(item: $detail) { info in
         WordSheet(
           info: info, play: { pronounce(info.word) }, stop: { speech.stopSpeaking(at: .immediate) })
@@ -269,6 +288,7 @@ struct Main: View {
         if v {
           speech.stopSpeaking(at: .immediate)
           detail = nil
+          desktop.welcome = false
         }
       }
       .onChange(of: desktop.command) { _, v in handle(v) }
@@ -696,6 +716,11 @@ struct Main: View {
               Text("浅色").tag(1)
               Text("深色").tag(2)
             }.pickerStyle(.segmented)
+            HStack {
+              Button("重新查看入门引导") { desktop.welcome = true }
+              Spacer()
+              Text("Moyu 1.5.1").foregroundStyle(.secondary)
+            }
             WorkSettings(desktop: desktop)
             Divider()
             planControls
@@ -726,7 +751,7 @@ struct Main: View {
               Button("查看备份目录") { NSWorkspace.shared.open(Store.directory) }
               Button("查看数据目录") { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
-            Text("Moyu 1.4 · 学习记录保存在本机").foregroundStyle(.secondary)
+            Text("学习记录保存在本机").foregroundStyle(.secondary)
           }.padding(4)
         }.onAppear { desktop.refreshLogin() }
       }
@@ -903,5 +928,58 @@ struct Heatmap: View {
           + "   ·   已学 \(day.seen.count) 词   ·   答题 \(day.attempts) 次   ·   正确率 " + day.accuracy
       ).foregroundStyle(.secondary)
     }
+  }
+}
+
+struct GuideChoice {
+  var book: Int
+  var goal: Int
+  var batch: Int
+}
+struct WelcomeGuide: View {
+  let names: [String]
+  @State var choice: GuideChoice
+  let finish: (GuideChoice?) -> Void
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      ZStack(alignment: .leading) {
+        Art()
+        VStack(alignment: .leading, spacing: 8) {
+          Text("欢迎使用 Moyu").font(.title.bold())
+          Text("从一小组单词开始").font(.headline)
+        }.padding(.leading, 22).foregroundStyle(Color(red: 0.06, green: 0.24, blue: 0.22))
+      }.frame(height: 136).clipShape(RoundedRectangle(cornerRadius: 18))
+      Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 14) {
+        GridRow {
+          Text("学习词书")
+          Picker("学习词书", selection: $choice.book) {
+            ForEach(names.indices, id: \.self) { i in Text(names[i]).tag(i) }
+          }.labelsHidden()
+        }
+        GridRow {
+          Text("每日新词")
+          Stepper(value: $choice.goal, in: 0...100, step: 5) {
+            Text(choice.goal == 0 ? "仅复习" : "\(choice.goal) 词").monospacedDigit()
+          }
+        }
+        GridRow {
+          Text("每组词数")
+          Picker("每组词数", selection: $choice.batch) {
+            ForEach([3, 5, 10], id: \.self) { n in Text("\(n) 词").tag(n) }
+          }.labelsHidden().pickerStyle(.segmented)
+        }
+      }
+      Divider()
+      Label("点菜单栏小鱼，随时练习 3 个词。", systemImage: "fish.fill")
+      Label("空格查看释义，按 1 标记忘了，按 2 标记记住了。", systemImage: "keyboard")
+        .foregroundStyle(.secondary)
+      HStack {
+        Button("稍后再说") { finish(nil) }.keyboardShortcut(.cancelAction)
+        Spacer()
+        Button("保存并前往今天") { finish(choice) }.keyboardShortcut(.defaultAction).buttonStyle(
+          .borderedProminent
+        ).tint(teal)
+      }
+    }.padding(26).frame(width: 510).background(Color(nsColor: .windowBackgroundColor))
   }
 }

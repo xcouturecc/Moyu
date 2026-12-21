@@ -33,6 +33,10 @@ Review flashcards or take dictation in the mini window, then explore 16 weeks of
 
 ## Start learning
 
+On first launch, choose a deck, daily goal and batch size or skip setup. Moyu skips the guide for existing profiles. Reopen it from 设置 → 重新查看入门引导.
+
+<p align="center"><img src="docs/screenshots/welcome.png" width="510" alt="Moyu 1.5.1 welcome guide"></p>
+
 The app interface is in Simplified Chinese.
 
 1. Choose a deck in 词库 (Library). Set a daily new-word goal in 设置 (Settings). The goal applies across all decks.
@@ -59,9 +63,9 @@ Choose 拼写练习 to spell from a definition or 听写练习 to type what you 
 
 ## Study between tasks
 
-<p align="center"><img src="docs/screenshots/menu.png" width="326" alt="Moyu 1.4 menu bar flashcard"></p>
+<p align="center"><img src="docs/screenshots/menu.png" width="326" alt="Moyu 1.5.1 menu bar flashcard"></p>
 
-Click the menu bar fish, reveal the meaning and mark a word forgotten or remembered. Each batch includes up to three words. Due reviews come first, followed by new words within your daily allowance.
+Click the menu bar fish, press Space to reveal the meaning, then press 1 for forgotten or 2 for remembered. Each batch includes up to three words. Due reviews come first, followed by new words within your daily allowance.
 
 - **Reminders** are off by default. Choose 5, 15, 30 or 60 minutes. When Moyu is in the background and a word is available, a six-second banner appears without taking keyboard focus.
 - **Save selected text** in apps that support macOS Services. Select a word and choose Services → 收藏到 Moyu. Moyu checks the current deck first, then other local decks. Only matching entries are saved.

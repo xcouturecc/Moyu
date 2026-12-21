@@ -1,13 +1,12 @@
-## Moyu for macOS 1.4
+## Moyu for macOS 1.5.1
 
-- 点菜单栏小鱼直接背词、翻释义、判分，无需打开主窗口。
-- 定时弹词可选 5、15、30 或 60 分钟。后台提示 6 秒，不抢输入焦点。
-- 选中单词，通过 macOS「服务 → 收藏到 Moyu」收藏本地词库中的匹配词条。
-- 隐私模式隐藏学习窗口，暂停提醒与划词收藏。点菜单栏小鱼退出。
-- 新增手动检查更新和可选自动下载。核对 SHA-256 后，由用户打开 DMG 完成安装。定时弹词和自动更新检查默认关闭。
+- 首次使用时可选择词书、每日目标和每组词数。已有学习记录会跳过引导，随时可在设置中重新打开。
+- 菜单栏练习支持空格查看释义，按 1 标记忘了，按 2 标记记住了。
+- 定时弹词改为按需计时。关闭提醒、休眠或进入隐私模式时停止计时，恢复后重新计算间隔。
+- 更新包下载到临时文件后分块校验 SHA-256，减少校验阶段的内存占用。
 
 ## English
 
-Study directly from the menu bar, schedule brief reminders and save matching words through macOS Services. Privacy mode hides study content and pauses reminders and selection capture. Optional update checks download a new DMG and verify SHA-256. Installation stays manual. Reminders and automatic checks are off by default.
+Choose your deck, daily goal and batch size on first launch. Existing profiles skip the guide. In menu bar practice, use Space to reveal a meaning and 1 or 2 to grade. Reminder timers stop when disabled, asleep or in privacy mode. Update verification now reads the downloaded DMG in chunks.
 
 macOS 14+ · Apple Silicon / Intel · Ad hoc signed, not notarized · 未经 Apple 公证

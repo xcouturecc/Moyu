@@ -56,6 +56,9 @@ final class Shortcut {
 
 @MainActor final class Desktop: NSObject, ObservableObject {
   static let shared = Desktop()
+  @Published var welcome =
+    !FileManager.default.fileExists(atPath: Store.file.path)
+    && !UserDefaults.standard.bool(forKey: "guideSeen")
   @Published var profile = Store.load()
   @Published var privateMode = false
   @Published var reminder = UserDefaults.standard.integer(forKey: "reminder14") {
@@ -68,7 +71,7 @@ final class Shortcut {
   @Published var automatic = UserDefaults.standard.bool(forKey: "automatic14") {
     didSet {
       prefs.set(automatic, forKey: "automatic14")
-      if automatic { check() }
+      scheduleUpdate()
     }
   }
   @Published var updating = false
@@ -78,7 +81,6 @@ final class Shortcut {
   var updateClock: Timer?
   var toast: NSPanel?
   var dismissToast: Task<Void, Never>?
-  var dueReminder = Date.distantFuture
   var menuOpen = false
   var sessionLocked = false
 
