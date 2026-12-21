@@ -40,30 +40,21 @@ struct ActionStyle: ButtonStyle {
   }
 }
 struct Art: View {
-  @Environment(\.accessibilityReduceMotion) var reduce
-  @State private var up = false
-  // Cache a single high-resolution rendering per layer instead of stretching live SVG tiles.
-  private static let layers: [String: Image] = Dictionary(
-    uniqueKeysWithValues: ["sea", "fish"].map { name in
-      let source = NSImage(contentsOf: Bundle.main.url(forResource: name, withExtension: "svg")!)!
-      let size = NSSize(width: 2250, height: 840)
-      let rendered = NSImage(size: size, flipped: false) { bounds in
-        source.draw(in: bounds)
-        return true
+  // One static Retina bitmap keeps the dashboard idle between user actions.
+  private static let illustration: Image = {
+    let size = NSSize(width: 1500, height: 560)
+    let rendered = NSImage(size: size, flipped: false) { bounds in
+      for name in ["sea", "fish"] {
+        let url = Bundle.main.url(forResource: name, withExtension: "svg")!
+        NSImage(contentsOf: url)?.draw(in: bounds)
       }
-      let cg = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-      return (name, Image(decorative: cg, scale: 3))
-    })
-  func asset(_ name: String) -> some View {
-    Self.layers[name]!.resizable().accessibilityHidden(true)
-  }
-  var body: some View {
-    ZStack {
-      asset("sea")
-      asset("fish").offset(y: up && !reduce ? -7 : 0)
-    }.onAppear {
-      if !reduce { withAnimation(.easeInOut(duration: 2).repeatForever()) { up = true } }
+      return true
     }
+    let cg = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+    return Image(decorative: cg, scale: 2)
+  }()
+  var body: some View {
+    Self.illustration.resizable().accessibilityHidden(true)
   }
 }
 struct Main: View {
@@ -166,7 +157,7 @@ struct Main: View {
         try? await Task.sleep(for: .milliseconds(450))
         guard !Task.isCancelled else { return }
         hovering = false
-        speech.stopSpeaking(at: .immediate)
+        speech?.stopSpeaking(at: .immediate)
       }
     }
   }
@@ -189,9 +180,10 @@ struct Main: View {
 
   @State private var page = 0
   @Binding var profile: Profile
+  @State private var active = true
   @State private var now = Date()
   @State private var filter = ""
-  var books: [String] { builtIn.map { $0.name } + profile.custom.map { $0.name } }
+  var books: [String] { builtIn.names + profile.custom.map { $0.name } }
   var book: Int { profile.book }
   var words: [Word] {
     book < builtIn.count ? builtIn[book].words : profile.custom[book - builtIn.count].words
@@ -210,7 +202,7 @@ struct Main: View {
     }
   }
   @State var mini = false
-  @State private var speech = AVSpeechSynthesizer()
+  @State private var speech: AVSpeechSynthesizer?
   @Environment(\.accessibilityReduceMotion) var reduce
   var shelf: Shelf { profile.shelves[book] }
   var round: Round { shelf.rounds[shelf.active] ?? Round(ids: [0]) }
@@ -220,7 +212,7 @@ struct Main: View {
   var total: Int { stats.seen.count }
   func update(_ r: Round) { profile.shelves[book].rounds[shelf.active] = r }
   func navigate(_ p: Int) {
-    speech.stopSpeaking(at: .immediate)
+    speech?.stopSpeaking(at: .immediate)
     now = Date()
     filter = ""
     typed = ""
@@ -245,7 +237,7 @@ struct Main: View {
     }
   }
   func next() {
-    speech.stopSpeaking(at: .immediate)
+    speech?.stopSpeaking(at: .immediate)
     guard remaining > 0, !round.quiz || round.pick != nil else { return }
     var r = round
     r.index += 1
@@ -295,11 +287,11 @@ struct Main: View {
       }
       .sheet(item: $detail) { info in
         WordSheet(
-          info: info, play: { pronounce(info.word) }, stop: { speech.stopSpeaking(at: .immediate) })
+          info: info, play: { pronounce(info.word) }, stop: { speech?.stopSpeaking(at: .immediate) })
       }
       .onChange(of: desktop.privateMode) { _, v in
         if v {
-          speech.stopSpeaking(at: .immediate)
+          speech?.stopSpeaking(at: .immediate)
           detail = nil
           desktop.welcome = false
         }
@@ -415,12 +407,22 @@ struct Main: View {
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) {
       _ in
       hovering = false
-      speech.stopSpeaking(at: .immediate)
+      speech?.stopSpeaking(at: .immediate)
     }
     .onReceive(
       NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-    ) { _ in now = Date() }
-    .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
+    ) { _ in active = true; now = Date() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) {
+      _ in active = false
+    }
+    .task(id: active) {
+      guard active else { return }
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(60), tolerance: .seconds(3)) }
+        catch { return }
+        now = Date()
+      }
+    }
     .preferredColorScheme(style == 0 ? nil : style == 1 ? .light : .dark)
   }
   var sidebar: some View {
@@ -707,7 +709,7 @@ struct Main: View {
             ForEach(indices, id: \.self) { i in
               let count =
                 i < builtIn.count
-                ? builtIn[i].words.count : profile.custom[i - builtIn.count].words.count
+                ? builtIn.counts[i] : profile.custom[i - builtIn.count].words.count
               let info = profile.shelves[i]
               HStack {
                 tile(
@@ -866,13 +868,14 @@ struct WordSheet: View {
 
 extension Main {
   func pronounce(_ word: Word) {
-    speech.stopSpeaking(at: .immediate)
+    speech?.stopSpeaking(at: .immediate)
     let u = AVSpeechUtterance(string: word.en)
     let japanese =
       (10...11).contains(book)
       || word.en.unicodeScalars.contains { (0x3040...0x30ff).contains($0.value) }
     u.voice = AVSpeechSynthesisVoice(language: japanese ? "ja-JP" : "en-US")
-    speech.speak(u)
+    if speech == nil { speech = AVSpeechSynthesizer() }
+    speech?.speak(u)
   }
   func showWord(_ id: Int) { detail = WordInfo(id: id, word: words[id], memory: shelf.memory[id]) }
   func submitSpelling() {

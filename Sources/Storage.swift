@@ -2,20 +2,32 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-let builtIn: [Deck] = {
-  do {
-    guard let url = Bundle.main.url(forResource: "moyu", withExtension: "db") else {
-      throw Failure.database
+// Stable word indices in the bundled database are part of the profile format.
+final class BundledDecks {
+  let names = Library.catalog.map { $0.1 }
+  let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
+  var count: Int { names.count }
+  var indices: Range<Int> { names.indices }
+  private var cached: (index: Int, deck: Deck)?
+
+  subscript(index: Int) -> Deck {
+    if let cached, cached.index == index { return cached.deck }
+    do {
+      guard let url = Bundle.main.url(forResource: "moyu", withExtension: "db") else {
+        throw Failure.database
+      }
+      let words = try Library.load(index, url: url)
+      guard words.count == counts[index] else { throw Failure.database }
+      let deck = Deck(name: names[index], words: words)
+      cached = (index, deck)
+      return deck
+    } catch {
+      NSAlert(error: error).runModal()
+      exit(1)
     }
-    return try Library.catalog.indices.map {
-      Deck(name: Library.catalog[$0].1, words: try Library.load($0, url: url))
-    }
-  } catch {
-    let alert = NSAlert(error: error)
-    alert.runModal()
-    exit(1)
   }
-}()
+}
+let builtIn = BundledDecks()
 enum Store {
   static let file = URL.applicationSupportDirectory.appendingPathComponent(
     "com.xcouturecc.moyu.mac/profile.json")
@@ -34,7 +46,7 @@ enum Store {
   static func load() -> Profile {
     guard FileManager.default.fileExists(atPath: file.path) else { return Profile() }
     do {
-      let profile = try Profile.read(file, counts: builtIn.map { $0.words.count })
+      let profile = try Profile.read(file, counts: builtIn.counts)
       struct Header: Decodable { let version: Int }
       if try JSONDecoder().decode(Header.self, from: Data(contentsOf: file)).version == 1 {
         try FileManager.default.copyItem(
@@ -70,7 +82,7 @@ extension Main {
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
       if restore {
-        let recovered = try Profile.read(url, counts: builtIn.map { $0.words.count })
+        let recovered = try Profile.read(url, counts: builtIn.counts)
         guard
           confirm(
             "替换当前学习记录？",
@@ -163,14 +175,14 @@ extension Main {
     do { try Store.save(profile, to: url) } catch { NSAlert(error: error).runModal() }
   }
   func deckMenu(_ i: Int) -> some View {
-    let deck = i < builtIn.count ? builtIn[i] : profile.custom[i - builtIn.count]
+    func deck() -> Deck { i < builtIn.count ? builtIn[i] : profile.custom[i - builtIn.count] }
     return Menu {
-      Button("导出 CSV…") { exportDeck(deck, json: false) }
-      Button("导出 JSON 词书…") { exportDeck(deck, json: true) }
+      Button("导出 CSV…") { exportDeck(deck(), json: false) }
+      Button("导出 JSON 词书…") { exportDeck(deck(), json: true) }
       if i >= builtIn.count {
         Divider()
         Button("重命名…") {
-          do { try editDeck(deck, index: i) } catch { NSAlert(error: error).runModal() }
+          do { try editDeck(deck(), index: i) } catch { NSAlert(error: error).runModal() }
         }
         Button("删除词书…", role: .destructive) { remove(i) }
       }
@@ -178,6 +190,6 @@ extension Main {
       Image(systemName: "ellipsis.circle").font(.title2)
     }
     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(
-      deck.name + " 的更多操作")
+      books[i] + " 的更多操作")
   }
 }

@@ -279,12 +279,16 @@ extension Shelf {
 
 extension Profile {
   func lookup(_ raw: String, library: [Deck]) -> (Int, Int)? {
+    lookup(raw, count: library.count, deck: { library[$0] })
+  }
+  func lookup(_ raw: String, count: Int, deck: (Int) -> Deck) -> (Int, Int)? {
     guard raw.utf8.count <= 512 else { return nil }
     let term = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     guard !term.isEmpty else { return nil }
-    let all = library + custom
-    for b in [book] + all.indices.filter({ $0 != book }) where all.indices.contains(b) {
-      if let id = all[b].words.firstIndex(where: {
+    let indices = 0..<(count + custom.count)
+    for b in [book] + indices.filter({ $0 != book }) where indices.contains(b) {
+      let candidate = b < count ? deck(b) : custom[b - count]
+      if let id = candidate.words.firstIndex(where: {
         $0.en.caseInsensitiveCompare(term) == .orderedSame
       }) {
         return (b, id)

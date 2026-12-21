@@ -190,7 +190,7 @@ final class Shortcut {
   }
   func moved(_ note: Notification) {
     guard !changing, !fullScreenTransition, let w = window, !w.styleMask.contains(.fullScreen),
-      note.object as? NSWindow === w, !w.isMiniaturized
+      note.object as? NSWindow === w, !w.inLiveResize, !w.isMiniaturized
     else {
       return
     }

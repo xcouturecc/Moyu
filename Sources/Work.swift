@@ -37,7 +37,7 @@ extension Desktop {
       return
     }
     guard let text = board.string(forType: .string),
-      let (b, i) = profile.lookup(text, library: builtIn)
+      let (b, i) = profile.lookup(text, count: builtIn.count, deck: { builtIn[$0] })
     else {
       error.pointee = "本地词库未找到匹配词条，请选中一个单词或短语。"
       return
@@ -48,7 +48,7 @@ extension Desktop {
       error.pointee = notice as NSString
       return
     }
-    let name = (builtIn + profile.custom)[b].name
+    let name = b < builtIn.count ? builtIn.names[b] : profile.custom[b - builtIn.count].name
     notice = (added ? "已收藏 · " : "已在收藏夹 · ") + name
     banner(notice)
   }
