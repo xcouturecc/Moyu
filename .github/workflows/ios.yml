@@ -37,14 +37,27 @@ jobs:
         run: |
           swiftc -swift-version 5 -parse-as-library Sources/Learning.swift Sources/Exchange.swift Tests/Checks.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
-      - name: Launch on an available iPhone
+      - name: Build for Simulator
+        timeout-minutes: 6
+        run: |
+          xcodebuild -project iOS/Moyu.xcodeproj -scheme Moyu -destination 'generic/platform=iOS Simulator' -derivedDataPath build/preview -configuration Debug ARCHS="$(uname -m)" build
+      - name: Select and boot iPhone
+        timeout-minutes: 4
         run: |
           set -euo pipefail
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")];print(next((d for d in devices if d["name"]=="iPhone 16"),devices[-1])["udid"])')
+          export RUNTIME=$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,os,sys; devices=[(k,d) for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")];print(max(devices,key=lambda p:(p[0].endswith("iOS-"+os.environ["RUNTIME"]),p[1]["name"]=="iPhone 16",p[0]))[1]["udid"])')
+          echo "id=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
-          xcodebuild -project iOS/Moyu.xcodeproj -scheme Moyu -destination "platform=iOS Simulator,id=$id" -derivedDataPath build/preview -configuration Debug build
-          xcrun simctl bootstatus "$id" -b
+      - name: Install the app
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
           xcrun simctl install "$id" build/preview/Build/Products/Debug-iphonesimulator/Moyu.app
+      - name: Open Moyu and capture both appearances
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
           bundle=com.xcouturecc.moyu.ios
           xcrun simctl launch "$id" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
           sleep 10
