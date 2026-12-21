@@ -23,8 +23,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Moyu</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Moyu.icns</string>
-<key>CFBundleVersion</key><string>6</string>
-<key>CFBundleShortVersionString</key><string>1.5.1</string>
+<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>1.5.2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSServices</key><array><dict>
@@ -46,6 +46,6 @@ codesign --verify --strict "$app"
 stage="$(mktemp -d)"
 ditto "$app" "$stage/Moyu.app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -ov -volname "Moyu 1.5.1" -format UDZO -srcfolder "$stage" build/Moyu-1.5.1.dmg
-hdiutil verify build/Moyu-1.5.1.dmg
-(cd build && shasum -a 256 Moyu-1.5.1.dmg > Moyu-1.5.1.dmg.sha256)
+hdiutil create -ov -volname "Moyu 1.5.2" -format UDZO -srcfolder "$stage" build/Moyu-1.5.2.dmg
+hdiutil verify build/Moyu-1.5.2.dmg
+(cd build && shasum -a 256 Moyu-1.5.2.dmg > Moyu-1.5.2.dmg.sha256)

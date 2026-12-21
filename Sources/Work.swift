@@ -294,7 +294,7 @@ extension Desktop {
         let latest = try JSONDecoder().decode(ReleaseDownload.Release.self, from: data)
         let current =
           Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-          ?? "1.5.1"
+          ?? "1.5.2"
         guard let v = Versions.newer(latest.tag_name, than: current) else {
           status = "当前已是最新版"
           package = nil

@@ -94,6 +94,36 @@ final class Shortcut {
   var reopen: (() -> Void)?
   static let corners = ["记住位置", "左上", "右上", "左下", "右下"]
   private var mode = "main"
+  private var oneLine = false
+  private var fullScreenTransition = false
+  static let mainMinimum = NSSize(width: 780, height: 520)
+  static let mainDefault = NSSize(width: 1040, height: 700)
+  static let miniMinimum = NSSize(width: 380, height: 380)
+  static let miniDefault = NSSize(width: 420, height: 380)
+  func rememberResize(_ note: Notification) {
+    guard let w = window, note.object as? NSWindow === w, !changing, !fullScreenTransition,
+      !w.styleMask.contains(.fullScreen), !w.isMiniaturized
+    else { return }
+    var size = w.contentLayoutRect.size
+    if oneLine { size.height = savedSize(mini: true).height }
+    prefs.set(NSStringFromSize(size), forKey: "size-" + mode)
+    moved(note)
+  }
+  func savedSize(mini: Bool) -> NSSize {
+    let key = mini ? "size-mini" : "size-main"
+    let standard = mini ? Self.miniDefault : Self.mainDefault
+    guard let raw = prefs.string(forKey: key) else { return standard }
+    let size = NSSizeFromString(raw)
+    return size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0
+      ? size : standard
+  }
+  func transition(_ value: Bool) {
+    fullScreenTransition = value
+    if value {
+      revision += 1
+      changing = false
+    }
+  }
   private var changing = false
   private var revision = 0
   private var prefs: UserDefaults { .standard }
@@ -159,21 +189,34 @@ final class Shortcut {
     refreshLogin()
   }
   func moved(_ note: Notification) {
-    guard !changing, let w = window, note.object as? NSWindow === w, !w.isMiniaturized else {
+    guard !changing, !fullScreenTransition, let w = window, !w.styleMask.contains(.fullScreen),
+      note.object as? NSWindow === w, !w.isMiniaturized
+    else {
       return
     }
     prefs.set(
       NSStringFromPoint(NSPoint(x: w.frame.minX, y: w.frame.maxY)), forKey: "anchor-" + mode)
   }
-  func apply(mini: Bool, compact: Bool, corner: Int, pinned: Bool, opacity: Double) {
+  func apply(
+    mini: Bool, compact: Bool, corner: Int, pinned: Bool, opacity: Double, quiz: Bool = false
+  ) {
     guard let w = window else { return }
+    guard !fullScreenTransition else { return }
+    if w.styleMask.contains(.fullScreen) {
+      if mini {
+        transition(true)
+        w.toggleFullScreen(nil)
+      }
+      return
+    }
+    oneLine = compact
     changing = true
     revision += 1
     let current = revision
     mode = mini ? "mini" : "main"
     w.level = mini && pinned ? .floating : .normal
     w.alphaValue = mini ? opacity : 1
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self, weak w] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self, weak w] in
       guard let self, let w, self.revision == current else { return }
       defer { self.changing = false }
       let point = self.prefs.string(forKey: "anchor-" + self.mode).map { NSPointFromString($0) }
@@ -182,7 +225,15 @@ final class Shortcut {
           NSScreen.screens.first { $0.frame.contains(NSPoint(x: pt.x + 1, y: pt.y - 1)) }
         } ?? w.screen ?? NSScreen.main
       guard let area = screen?.visibleFrame else { return }
-      let size = w.frame.size
+      guard !w.inLiveResize, !w.styleMask.contains(.fullScreen) else { return }
+      let preferred = self.savedSize(mini: mini)
+      let minimum = mini ? Self.miniMinimum : Self.mainMinimum
+      let chrome = max(0, w.frame.height - w.contentLayoutRect.height)
+      let height: CGFloat =
+        compact ? 50 : max(preferred.height, mini && quiz ? 460 : minimum.height)
+      let size = NSSize(
+        width: min(area.width, max(minimum.width, preferred.width)),
+        height: min(area.height, height + chrome))
       var x = point?.x ?? area.midX - size.width / 2
       var y = (point?.y ?? area.midY + size.height / 2) - size.height
       if mini && corner != 0 {
@@ -191,7 +242,7 @@ final class Shortcut {
       }
       x = max(area.minX, min(x, area.maxX - size.width))
       y = min(area.maxY - size.height, max(area.minY, y))
-      w.setFrameOrigin(NSPoint(x: x, y: y))
+      w.setFrame(NSRect(origin: NSPoint(x: x.rounded(), y: y.rounded()), size: size), display: true)
     }
   }
 }

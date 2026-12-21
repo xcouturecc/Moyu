@@ -23,7 +23,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
   var body: some Scene {
     Window("Moyu", id: "moyu") {
       Main(desktop: desktop, profile: $desktop.profile).tint(teal)
-    }.windowStyle(.hiddenTitleBar).windowResizability(.contentSize)
+    }.windowStyle(.hiddenTitleBar).defaultSize(width: 1040, height: 700).windowResizability(
+      .contentSize)
     MenuBarExtra("Moyu", systemImage: "fish.fill") {
       StudyMenu(desktop: desktop)
     }.menuBarExtraStyle(.window)
@@ -41,9 +42,20 @@ struct ActionStyle: ButtonStyle {
 struct Art: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var up = false
+  // Cache a single high-resolution rendering per layer instead of stretching live SVG tiles.
+  private static let layers: [String: Image] = Dictionary(
+    uniqueKeysWithValues: ["sea", "fish"].map { name in
+      let source = NSImage(contentsOf: Bundle.main.url(forResource: name, withExtension: "svg")!)!
+      let size = NSSize(width: 2250, height: 840)
+      let rendered = NSImage(size: size, flipped: false) { bounds in
+        source.draw(in: bounds)
+        return true
+      }
+      let cg = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+      return (name, Image(decorative: cg, scale: 3))
+    })
   func asset(_ name: String) -> some View {
-    Image(nsImage: NSImage(contentsOf: Bundle.main.url(forResource: name, withExtension: "svg")!)!)
-      .resizable().accessibilityHidden(true)
+    Self.layers[name]!.resizable().accessibilityHidden(true)
   }
   var body: some View {
     ZStack {
@@ -91,7 +103,8 @@ struct Main: View {
   }
   func position() {
     desktop.apply(
-      mini: mini, compact: compact, corner: corner, pinned: profile.pinned, opacity: profile.opacity
+      mini: mini, compact: compact, corner: corner, pinned: profile.pinned,
+      opacity: profile.opacity, quiz: round.quiz
     )
   }
   func enter(_ key: String) {
@@ -299,6 +312,23 @@ struct Main: View {
         NotificationCenter.default.publisher(
           for: NSApplication.didChangeScreenParametersNotification)
       ) { _ in position() }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) {
+        desktop.rememberResize($0)
+      }
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)
+      ) { if $0.object as? NSWindow === desktop.window { desktop.transition(true) } }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification))
+    { if $0.object as? NSWindow === desktop.window { desktop.transition(false) } }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification))
+    { if $0.object as? NSWindow === desktop.window { desktop.transition(true) } }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
+    {
+      if $0.object as? NSWindow === desktop.window {
+        desktop.transition(false)
+        position()
+      }
+    }
       .onChange(of: compact) { _, _ in position() }
       .onChange(of: mini) { _, _ in position() }
       .onChange(of: round.quiz) { _, _ in if mini { position() } }
@@ -350,30 +380,48 @@ struct Main: View {
             .padding(.bottom, 12)
           Group {
             switch page {
-            case 0: home
+            case 0:
+              GeometryReader { proxy in
+                let width = max(1, min(1040, proxy.size.width - 8))
+                ScrollView {
+                  home(narrow: width < 670, short: proxy.size.height < 580).frame(width: width)
+                    .padding(4).frame(
+                      maxWidth: .infinity)
+                }.frame(width: proxy.size.width)
+              }
+            case 4: ScrollView { details.padding(4) }
             case 6: practice
             case 7: done
             default: details
             }
-          }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, mini ? 20 : 48)
-            .padding(.bottom, mini ? 18 : 32)
+          }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, mini ? 18 : 26)
+            .padding(.bottom, mini ? 18 : page == 0 ? 16 : 32)
         }.background(Color(nsColor: .windowBackgroundColor).opacity(0.65))
       }
-    }.frame(width: mini ? 420 : 1040, height: compact ? 50 : mini ? (round.quiz ? 460 : 380) : 700)
-      .onChange(of: profile) { _, p in
-        do { try Store.save(p) } catch { NSAlert(error: error).runModal() }
-      }
+    }.frame(
+      minWidth: mini ? Desktop.miniMinimum.width : Desktop.mainMinimum.width,
+      idealWidth: mini ? Desktop.miniDefault.width : Desktop.mainDefault.width,
+      maxWidth: .infinity,
+      minHeight: compact
+        ? 50 : mini ? (round.quiz ? 460 : Desktop.miniMinimum.height) : Desktop.mainMinimum.height,
+      idealHeight: compact
+        ? 50 : mini ? (round.quiz ? 460 : Desktop.miniDefault.height) : Desktop.mainDefault.height,
+      maxHeight: compact ? 50 : .infinity
+    )
+    .onChange(of: profile) { _, p in
+      do { try Store.save(p) } catch { NSAlert(error: error).runModal() }
+    }
 
-      .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) {
-        _ in
-        hovering = false
-        speech.stopSpeaking(at: .immediate)
-      }
-      .onReceive(
-        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-      ) { _ in now = Date() }
-      .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
-      .preferredColorScheme(style == 0 ? nil : style == 1 ? .light : .dark)
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) {
+      _ in
+      hovering = false
+      speech.stopSpeaking(at: .immediate)
+    }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+    ) { _ in now = Date() }
+    .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
+    .preferredColorScheme(style == 0 ? nil : style == 1 ? .light : .dark)
   }
   var sidebar: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -399,7 +447,7 @@ struct Main: View {
           .foregroundStyle(page == i ? Color.white : .primary).contentShape(Rectangle())
         }.buttonStyle(.plain)
       }
-    }.font(.system(size: 15)).padding(15).padding(.top, 33).frame(width: 202).background(
+    }.font(.system(size: 15)).padding(15).padding(.top, 33).frame(width: 182).background(
       .regularMaterial)
   }
   func tile(
@@ -419,8 +467,8 @@ struct Main: View {
         RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
     }.buttonStyle(.plain)
   }
-  var home: some View {
-    VStack(alignment: .leading, spacing: 18) {
+  func home(narrow: Bool, short: Bool) -> some View {
+    VStack(alignment: .leading, spacing: short ? 10 : 18) {
       HStack {
         Text("今天").font(.largeTitle.bold())
         Spacer()
@@ -435,37 +483,52 @@ struct Main: View {
         }
         Button(books[book] + "  ›") { navigate(1) }.buttonStyle(.plain)
       }
-      ZStack(alignment: .leading) {
-        Art()
-        VStack(alignment: .leading, spacing: 10) {
-          Text("今日已学 \(total) 词   ·   本书到期 \(due) 词")
-          Text(taskName).font(.system(size: 32, weight: .bold))
-          if let key = shelf.unfinished.first, let r = shelf.rounds[key] {
-            Text("\(title(key)) · 还剩 \(r.ids.count-r.index) 词")
-          } else {
-            Text(planned.isEmpty ? "可以自由练习" : "本组 \(routine.count) 词 · 到期优先")
-          }
-          Button(action: go) {
-            Label(resume ? "继续学习" : planned.isEmpty ? "自由练习" : "开始学习", systemImage: "arrow.right")
-              .frame(width: 120)
-          }.buttonStyle(ActionStyle()).padding(.top, 13)
-        }.foregroundStyle(Color(red: 0.06, green: 0.24, blue: 0.22)).padding(.leading, 36)
-      }.frame(height: 250).clipShape(RoundedRectangle(cornerRadius: 24))
-      HStack(spacing: 16) {
-        tile("摸鱼一分钟", sprint.isEmpty ? "自由练习" : "快速回忆 \(sprint.count) 个词", "bolt", mint) {
-          quick(false)
+      VStack(alignment: .leading, spacing: short ? 6 : 10) {
+        Text("今日已学 \(total) 词   ·   本书到期 \(due) 词")
+        Text(taskName).font(.system(size: narrow || short ? 25 : 32, weight: .bold))
+        if let key = shelf.unfinished.first, let r = shelf.rounds[key] {
+          Text("\(title(key)) · 还剩 \(r.ids.count-r.index) 词")
+        } else {
+          Text(planned.isEmpty ? "可以自由练习" : "本组 \(routine.count) 词 · 到期优先")
         }
-        ForEach(["quiz", "spell", "listen"], id: \.self) { key in
+        Button(action: go) {
+          Label(resume ? "继续学习" : planned.isEmpty ? "自由练习" : "开始学习", systemImage: "arrow.right")
+            .frame(width: 120)
+        }.buttonStyle(ActionStyle()).padding(.top, short ? 4 : 13)
+      }.foregroundStyle(Color(red: 0.06, green: 0.24, blue: 0.22)).padding(
+        .leading, narrow ? 22 : 36
+      )
+      .frame(maxWidth: .infinity, alignment: .leading).frame(
+        height: short ? 180 : narrow ? 218 : 250
+      )
+      .background { Art() }.clipShape(RoundedRectangle(cornerRadius: 24))
+      HStack(spacing: 10) {
+        if !narrow {
+          tile("摸鱼一分钟", sprint.isEmpty ? "自由练习" : "快速回忆 \(sprint.count) 个词", "bolt", mint) {
+            quick(false)
+          }.frame(minWidth: 220)
+        }
+        ForEach(
+          narrow ? ["short", "quiz", "spell", "listen"] : ["quiz", "spell", "listen"], id: \.self
+        ) { key in
           Button {
-            start(key, Array(words.indices.shuffled().prefix(batch)), true)
+            if key == "short" {
+              quick(false)
+            } else {
+              start(key, Array(words.indices.shuffled().prefix(batch)), true)
+            }
           } label: {
             VStack(spacing: 9) {
               Image(
-                systemName: key == "quiz"
-                  ? "list.clipboard" : key == "spell" ? "keyboard" : "headphones"
+                systemName: key == "short"
+                  ? "bolt"
+                  : key == "quiz"
+                    ? "list.clipboard" : key == "spell" ? "keyboard" : "headphones"
               ).font(.title2).foregroundStyle(key == "quiz" ? orange : mint)
               Text(title(key)).font(.headline)
-            }.frame(width: 116, height: 86).background(
+            }.frame(
+              minWidth: 74, idealWidth: 106, maxWidth: narrow ? .infinity : 116, minHeight: 86
+            ).background(
               .background, in: RoundedRectangle(cornerRadius: 18)
             )
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
@@ -484,10 +547,10 @@ struct Main: View {
             mint, lineWidth: 8
           ).rotationEffect(.degrees(-90))
           VStack {
-            Text("\(total)").font(.title.bold())
+            Text("\(total)").font(short ? .headline : .title.bold())
             Text("已学词数").font(.caption)
           }
-        }.frame(width: 88, height: 88).padding(5)
+        }.frame(width: short ? 66 : 88, height: short ? 66 : 88).padding(5)
         VStack(spacing: 12) {
           HStack {
             Text("●").foregroundStyle(mint)
@@ -719,7 +782,7 @@ struct Main: View {
             HStack {
               Button("重新查看入门引导") { desktop.welcome = true }
               Spacer()
-              Text("Moyu 1.5.1").foregroundStyle(.secondary)
+              Text("Moyu 1.5.2").foregroundStyle(.secondary)
             }
             WorkSettings(desktop: desktop)
             Divider()
@@ -745,7 +808,7 @@ struct Main: View {
             Toggle("极简模式移出鼠标后自动收起", isOn: $collapse)
             Toggle("迷你窗置顶", isOn: $profile.pinned)
             Slider(value: $profile.opacity, in: 0.5...1) { Text("迷你窗不透明度") }
-            HStack {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 116))], alignment: .leading) {
               Button("导出备份") { export() }
               Button("恢复备份") { chooseFile(restore: true) }
               Button("查看备份目录") { NSWorkspace.shared.open(Store.directory) }
