@@ -11,27 +11,53 @@ let modes = [
 
 @Observable final class Study {
   static let file = URL.applicationSupportDirectory.appendingPathComponent("profile.json")
-  let catalog: [[Word]]
+  // Index of the bundled, deduplicated word lists. Validate before using saved indices.
+  static let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
+  private let writer = DispatchQueue(label: "moyu.profile", qos: .userInitiated)
+  private(set) var words: [Word]
+  var loading = false
+  private static func loadBook(_ index: Int) throws -> [Word] {
+    guard counts.indices.contains(index),
+      let db = Bundle.main.url(forResource: "moyu", withExtension: "db")
+    else { throw Failure.database }
+    let list = try Library.load(index, url: db)
+    guard list.count == counts[index] else { throw Failure.database }
+    return list
+  }
+  @MainActor func select(_ index: Int, restore: Profile? = nil) async -> Bool {
+    guard !loading else { return false }
+    loading = true
+    defer { loading = false }
+    do {
+      let list = try await Task.detached(priority: .userInitiated) { try Study.loadBook(index) }
+        .value
+      var next = restore ?? profile
+      next.book = index
+      words = list
+      return commit(next)
+    } catch {
+      message = error.localizedDescription
+      return false
+    }
+  }
+  func flush() { writer.sync {} }
   var profile: Profile
   var showing = false
   var message: String?
   var now = Date()
   let voice = AVSpeechSynthesizer()
   init() throws {
-    guard let db = Bundle.main.url(forResource: "moyu", withExtension: "db") else {
-      throw Failure.database
-    }
-    let decks = try Library.catalog.indices.map { try Library.load($0, url: db) }
-    catalog = decks
     let file = Self.file
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    profile =
+    let saved =
       FileManager.default.fileExists(atPath: file.path)
-      ? try Profile.read(file, counts: decks.map { $0.count }) : Profile()
+      ? try Profile.read(file, counts: Self.counts) : Profile()
+    words = try Self.loadBook(saved.book)
+    profile = saved
   }
   var book: Int { profile.book }
-  var words: [Word] { catalog[book] }
+
   var goal: Int { profile.goal }
   var shelf: Shelf { profile.shelves[book] }
   var round: Round { shelf.rounds[shelf.active] ?? Round(ids: []) }
@@ -50,14 +76,13 @@ let modes = [
     didSet { UserDefaults.standard.set(batch, forKey: "batch") }
   }
   @discardableResult func commit(_ p: Profile) -> Bool {
-    do {
-      try JSONEncoder().encode(p).write(to: Self.file, options: .atomic)
-      profile = p
-      return true
-    } catch {
-      message = "未能保存进度，请检查手机存储空间后重试。"
-      return false
+    profile = p
+    writer.async { [weak self] in
+      do { try JSONEncoder().encode(p).write(to: Study.file, options: .atomic) } catch {
+        DispatchQueue.main.async { [weak self] in self?.message = "进度未写入磁盘，请检查可用空间并导出备份。" }
+      }
     }
+    return true
   }
   func change(_ update: (inout Profile) -> Void) {
     var next = profile
@@ -83,13 +108,21 @@ let modes = [
     next.shelves[book].activate(key, ids: ids, quiz: quiz)
     if commit(next) { showing = true }
   }
+  func randomGroup() -> [Int] {
+    var ids = [Int]()
+    while ids.count < min(batch, words.count) {
+      let id = Int.random(in: words.indices)
+      if !ids.contains(id) { ids.append(id) }
+    }
+    return ids
+  }
   func go() {
     now = Date()
     if let key = shelf.unfinished.first {
       resume(key)
       return
     }
-    begin("daily", ids: planned.isEmpty ? Array(words.indices.shuffled().prefix(batch)) : planned)
+    begin("daily", ids: planned.isEmpty ? randomGroup() : planned)
   }
   func read() {
     guard remaining > 0 else { return }

@@ -20,7 +20,7 @@ struct Practice: View {
             ProgressView(value: Double(m.round.index + 1), total: Double(m.round.ids.count))
             ScrollView {
               if m.round.quiz { quiz } else { flashcard }
-            }
+            }.id(m.round.index)
             controls
           }.padding(20)
         }
@@ -49,7 +49,7 @@ struct Practice: View {
     .onChange(of: phase) { _, state in
       if state != .active { m.voice.stopSpeaking(at: .immediate) }
     }
-    .overlay { if phase != .active { Color(uiColor: .systemBackground).ignoresSafeArea() } }
+    .previewPrivacy(phase)
   }
   var flashcard: some View {
     let w = m.words[m.current]
@@ -72,10 +72,11 @@ struct Practice: View {
         Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 28))
   }
   var quiz: some View {
-    VStack(spacing: 16) {
+    let choices = m.round.choices(count: m.words.count)
+    return VStack(spacing: 16) {
       Text(m.words[m.current].zh).font(.title2.bold()).padding(.vertical, 30)
       ForEach(0..<4, id: \.self) { index in
-        let id = m.round.choices(count: m.words.count)[index]
+        let id = choices[index]
         Button {
           m.answer(id == m.current, pick: id)
         } label: {
@@ -121,9 +122,8 @@ struct Practice: View {
   }
   func action(_ title: String, primary: Bool = true, perform: @escaping () -> Void) -> some View {
     Button(action: perform) {
-      Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+      Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 40)
         .foregroundStyle(primary ? Color.white : Color.primary)
-        .background(primary ? ocean : jade.opacity(0.16), in: RoundedRectangle(cornerRadius: 17))
-    }
+    }.glassAction(primary: primary)
   }
 }

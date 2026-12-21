@@ -49,8 +49,18 @@ struct Root: View {
     .fullScreenCover(isPresented: $m.showing) { Practice().interactiveDismissDisabled() }
     .preferredColorScheme(m.profile.style == 0 ? nil : m.profile.style == 1 ? .light : .dark)
     .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { m.now = $0 }
-    .onChange(of: phase) { _, p in if p == .active { m.now = Date() } }
-    .overlay { if phase != .active { Color(uiColor: .systemBackground).ignoresSafeArea() } }
+    .disabled(m.loading)
+    .overlay {
+      if m.loading {
+        ProgressView().padding(24).background(
+          .regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+      }
+    }
+    .onChange(of: phase) { _, p in
+      if p == .active { m.now = Date() }
+      if p == .background { m.flush() }
+    }
+    .previewPrivacy(phase)
     .studyError(m)
   }
 }
@@ -73,13 +83,12 @@ struct Books: View {
       Section("离线词书") {
         ForEach(books.indices, id: \.self) { i in
           Button {
-            m.change { $0.book = i }
-            tab = 0
+            Task { if await m.select(i) { tab = 0 } }
           } label: {
             HStack {
               VStack(alignment: .leading, spacing: 5) {
                 Text(books[i]).foregroundStyle(.primary)
-                Text("已学 \(m.profile.shelves[i].memory.count) / \(m.catalog[i].count) 词").font(
+                Text("已学 \(m.profile.shelves[i].memory.count) / \(Study.counts[i]) 词").font(
                   .caption
                 ).foregroundStyle(.secondary)
               }
@@ -170,6 +179,7 @@ struct Backup: FileDocument {
 }
 struct Preferences: View {
   @Bindable var m: Study
+  @AppStorage("hidePreview") private var hidePreview = false
   @State private var exporting = false
   @State private var importing = false
   @State private var pending: Profile?
@@ -198,13 +208,14 @@ struct Preferences: View {
         Text("浅色").tag(1)
         Text("深色").tag(2)
       }
+      Toggle("在多任务预览中模糊内容", isOn: $hidePreview)
       Section {
         Button("导出学习记录") { exporting = true }
         Button("恢复学习记录") { importing = true }
       } footer: {
         Text("学习数据保存在本机。卸载或更换签名之前，请导出到应用目录以外的位置。")
       }
-      LabeledContent("Moyu", value: "1.0.0")
+      LabeledContent("Moyu", value: "1.0.1")
     }.navigationTitle("我的")
       .fileExporter(
         isPresented: $exporting, document: Backup(m.profile), contentType: .json,
@@ -217,7 +228,7 @@ struct Preferences: View {
           let url = try result.get()
           let access = url.startAccessingSecurityScopedResource()
           defer { if access { url.stopAccessingSecurityScopedResource() } }
-          let p = try Profile.read(url, counts: m.catalog.map { $0.count })
+          let p = try Profile.read(url, counts: Study.counts)
           guard p.custom.isEmpty,
             p.shelves.allSatisfy({ $0.rounds.keys.allSatisfy { modes[$0] != nil } })
           else { throw Failure.backup }
@@ -230,11 +241,39 @@ struct Preferences: View {
       ) {
         Button("取消", role: .cancel) { pending = nil }
         Button("恢复", role: .destructive) {
-          if let p = pending { m.commit(p) }
+          if let p = pending { Task { _ = await m.select(p.book, restore: p) } }
           pending = nil
         }
       } message: {
         Text("备份包含 \(pending?.days.count ?? 0) 天记录，确认后会覆盖本机进度。")
       }
+  }
+}
+
+struct PreviewPrivacy: ViewModifier {
+  let phase: ScenePhase
+  @AppStorage("hidePreview") private var enabled = false
+  func body(content: Content) -> some View {
+    content.overlay {
+      if enabled && phase == .background {
+        Rectangle().fill(.thickMaterial).ignoresSafeArea().overlay {
+          Label("Moyu", systemImage: "fish.fill").font(.title2.bold()).foregroundStyle(jade)
+        }
+      }
+    }
+  }
+}
+extension View {
+  func previewPrivacy(_ phase: ScenePhase) -> some View { modifier(PreviewPrivacy(phase: phase)) }
+  @ViewBuilder func glassAction(primary: Bool = true) -> some View {
+    if #available(iOS 26.0, *) {
+      if primary { self.buttonStyle(.glassProminent).tint(ocean) } else { self.buttonStyle(.glass) }
+    } else {
+      if primary {
+        self.buttonStyle(.borderedProminent).tint(ocean).buttonBorderShape(.capsule)
+      } else {
+        self.buttonStyle(.bordered).buttonBorderShape(.capsule)
+      }
+    }
   }
 }

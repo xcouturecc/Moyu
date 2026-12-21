@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   device:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
             build/ios/*.sha256
           if-no-files-found: error
   preview:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -35,37 +35,43 @@ jobs:
           persist-credentials: false
       - name: Check shared learning logic
         run: |
+          xcodebuild -version
           swiftc -swift-version 5 -parse-as-library Sources/Learning.swift Sources/Exchange.swift Tests/Checks.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
       - name: Build for Simulator
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: |
           xcodebuild -project iOS/Moyu.xcodeproj -scheme Moyu -destination 'generic/platform=iOS Simulator' -derivedDataPath build/preview -configuration Debug ARCHS="$(uname -m)" build
       - name: Select and boot iPhone
-        timeout-minutes: 4
+        timeout-minutes: 9
         run: |
           set -euo pipefail
           export RUNTIME=$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,os,sys; devices=[(k,d) for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")];print(max(devices,key=lambda p:(p[0].endswith("iOS-"+os.environ["RUNTIME"]),p[1]["name"]=="iPhone 16",p[0]))[1]["udid"])')
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,os,sys; devices=[(k,d) for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")];print(max(devices,key=lambda p:(p[0].endswith("iOS-"+os.environ["RUNTIME"]),p[1]["name"]=="iPhone 17",p[0]))[1]["udid"])')
           echo "id=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
       - name: Install the app
-        timeout-minutes: 4
+        timeout-minutes: 9
         run: |
           set -euo pipefail
           xcrun simctl install "$id" build/preview/Build/Products/Debug-iphonesimulator/Moyu.app
       - name: Open Moyu and capture both appearances
-        timeout-minutes: 3
+        timeout-minutes: 9
         run: |
           set -euo pipefail
           bundle=com.xcouturecc.moyu.ios
           xcrun simctl launch "$id" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
-          sleep 10
+          sleep 16
           for theme in light dark; do
             xcrun simctl ui "$id" appearance "$theme"
             sleep 3
             xcrun simctl io "$id" screenshot "build/$theme.png"
           done
+          xcrun simctl launch "$id" com.apple.Preferences
+          sleep 3
+          xcrun simctl launch "$id" "$bundle"
+          sleep 4
+          xcrun simctl io "$id" screenshot build/resumed.png
           xcrun simctl terminate "$id" "$bundle"
       - uses: actions/upload-artifact@v4
         with:
