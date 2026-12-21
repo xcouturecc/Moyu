@@ -10,7 +10,7 @@
 12 本离线词书 · 间隔复习 · 无需账号</p>
 <p align="center">
   <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1"><strong>下载 macOS 1.5.1</strong></a> ·
-  <a href="https://github.com/xcouturecc/Moyu/actions/runs/50732010586"><strong>iOS 1.0.1 自签包</strong></a>
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>下载 iOS 1.0.1 IPA</strong></a>
 </p>
 
 <p align="center">
@@ -29,11 +29,11 @@
 | 平台 | 系统要求 | 获取方式 |
 | --- | --- | --- |
 | macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [更新说明](RELEASE.md) |
-| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
+| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [版本说明](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** 打开 DMG，将 Moyu 拖入「应用程序」。当前采用临时签名，未经 Apple 公证，首次打开时系统可能拦截。
 
-**iPhone** 登录 GitHub，在构建页底部的 **Artifacts** 下载 `Moyu-iOS-unsigned`。解压外层 ZIP，把里面的 `.ipa` 导入自己的签名工具，签名后安装。构建产物有保留期限，过期后可从主分支自行构建。
+**iPhone** 从 GitHub Releases 下载未签名的 `.ipa`，无需解压。将文件导入自己的签名工具，签名后安装。发布页同时提供 SHA-256 校验文件。
 
 两端分别保存学习进度，暂不自动同步。换签或卸载前，请先在 iPhone「我的」里导出学习记录，保存到应用目录之外。
 

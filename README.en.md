@@ -10,7 +10,7 @@
 12 offline decks · Spaced repetition · No account required</p>
 <p align="center">
   <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1"><strong>Get macOS 1.5.1</strong></a> ·
-  <a href="https://github.com/xcouturecc/Moyu/actions/runs/50732010586"><strong>iOS 1.0.1 unsigned IPA</strong></a>
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>iOS 1.0.1 unsigned IPA</strong></a>
 </p>
 
 <p align="center">
@@ -29,11 +29,11 @@
 | Platform | Requirements | Get Moyu |
 | --- | --- | --- |
 | macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [Release notes](RELEASE.md) |
-| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/actions/runs/50732010586) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
+| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [Release notes](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** — Open the DMG and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
 
-**iPhone** — Sign in to GitHub and download `Moyu-iOS-unsigned` under **Artifacts** on the build page. Extract the outer ZIP, then sign the enclosed IPA with your own signing tool before installing it. Artifacts expire. You can rebuild the IPA from the main branch.
+**iPhone** — Download the unsigned IPA directly from GitHub Releases. Import it into your own signing tool without unzipping it, then sign and install it. The matching SHA-256 file is available on the release page.
 
 The interface is in Simplified Chinese. Progress stays on each device without automatic sync. Before re-signing or uninstalling, export your progress from 我的 and save it outside the app folder.
 
