@@ -122,7 +122,7 @@
 
 <p align="center"><img src="docs/screenshots/listen.png" width="320" alt="听写练习"></p>
 
-![学习足迹与近七天统计](docs/screenshots/history.png)
+![七天复习计划、学习足迹与近七天统计](docs/screenshots/history.png)
 
 </details>
 

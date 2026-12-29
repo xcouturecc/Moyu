@@ -68,6 +68,7 @@ struct Art: View {
   }
 }
 struct Main: View {
+  @Environment(\.colorScheme) private var appearance
   @ObservedObject var desktop: Desktop
   @Environment(\.openWindow) private var openWindow
   @AppStorage("batch") var batch = 5
@@ -385,7 +386,8 @@ struct Main: View {
                 navigate(1)
                 browsing = true
               } label: {
-                Label("查词", systemImage: "magnifyingglass").foregroundStyle(.primary)
+                Label("查词", systemImage: "magnifyingglass")
+                  .foregroundStyle(appearance == .dark ? Color.white : Color.black)
               }
               .utilityAction().keyboardShortcut("f", modifiers: .command).help("在当前词书中查找单词 ⌘F")
               Divider().frame(height: 14).padding(.horizontal, 5)

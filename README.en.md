@@ -114,7 +114,7 @@ Choose 拼写练习 to spell from a definition or 听写练习 to type what you 
 
 <p align="center"><img src="docs/screenshots/listen.png" width="320" alt="Dictation"></p>
 
-![Activity map and weekly totals](docs/screenshots/history.png)
+![Review forecast, activity map and weekly totals](docs/screenshots/history.png)
 
 </details>
 
