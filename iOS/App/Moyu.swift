@@ -6,18 +6,25 @@ import UniformTypeIdentifiers
   @State private var error: String?
   var body: some Scene {
     WindowGroup {
-      if let study {
-        Root(m: study).environment(study).tint(jade)
-      } else if let error {
-        ContentUnavailableView(
-          "无法加载学习数据", systemImage: "exclamationmark.triangle",
-          description: Text(error + " 原记录未被覆盖。"))
-      } else {
-        ProgressView("加载本地词库…").task {
-          do {
-            study = try await Task.detached(priority: .userInitiated) { try Study() }.value
-          } catch { self.error = error.localizedDescription }
+      Group {
+        if let study {
+          Root(m: study).environment(study).tint(jade)
+        } else if let error {
+          ContentUnavailableView(
+            "无法加载学习数据", systemImage: "exclamationmark.triangle",
+            description: Text(error + " 原记录未被覆盖。"))
+        } else {
+          ProgressView("加载本地词库…").task {
+            do {
+              study = try await Task.detached(priority: .userInitiated) { try Study() }.value
+            } catch { self.error = error.localizedDescription }
+          }
         }
+      }.onOpenURL { url in
+        guard url.scheme == "moyu", let key = url.host,
+          ["short", "daily", "quiz", "spell"].contains(key)
+        else { return }
+        PracticeEntry.shared.pending = key
       }
     }
   }
@@ -38,8 +45,8 @@ struct Root: View {
   @State private var tab = 0
   @State private var clockChange = 0
   private var clockKey: [Int] {
-    guard phase == .active, !m.showing, !m.loading, tab == 0 || tab == 2 else { return [] }
-    return [tab, m.book, clockChange]
+    guard phase == .active, !m.showing, !m.loading, tab != 3 else { return [] }
+    return [tab, m.book, clockChange, m.day.attempts]
   }
   @Environment(\.scenePhase) var phase
   var body: some View {
@@ -52,11 +59,18 @@ struct Root: View {
         Label("我的", systemImage: "slider.horizontal.3")
       }.tag(3)
     }
+    .task(id: phase == .active && !m.loading ? PracticeEntry.shared.pending : nil) {
+      guard phase == .active, !m.loading, let key = PracticeEntry.shared.pending else { return }
+      PracticeEntry.shared.pending = nil
+      guard !m.showing else { return }
+      tab = 0
+      m.startExercise(key)
+    }
     .fullScreenCover(isPresented: $m.showing) { Practice().interactiveDismissDisabled() }
     .preferredColorScheme(m.profile.style == 0 ? nil : m.profile.style == 1 ? .light : .dark)
     .task(id: clockKey) {
       guard !clockKey.isEmpty else { return }
-      await m.refreshClock(home: tab == 0)
+      await m.refreshClock(home: true)
     }
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
@@ -71,7 +85,6 @@ struct Root: View {
       }
     }
     .onChange(of: phase) { _, p in
-      if p == .active { m.now = Date() }
       if p == .background { m.flush() }
     }
     .previewPrivacy(phase)
@@ -83,7 +96,12 @@ struct Books: View {
   @Binding var tab: Int
   var body: some View {
     List {
-      Section(books[m.book]) {
+      Section(m.books[m.book]) {
+        NavigationLink {
+          BrowseDictionary()
+        } label: {
+          Label("本书查词", systemImage: "magnifyingglass")
+        }
         ForEach([true, false], id: \.self) { wrong in
           NavigationLink {
             SavedWords(wrong: wrong)
@@ -94,24 +112,7 @@ struct Books: View {
           }
         }
       }
-      Section("离线词书") {
-        ForEach(books.indices, id: \.self) { i in
-          Button {
-            Task { if await m.select(i) { tab = 0 } }
-          } label: {
-            HStack {
-              VStack(alignment: .leading, spacing: 5) {
-                Text(books[i]).foregroundStyle(.primary)
-                Text("已学 \(m.profile.shelves[i].memory.count) / \(Study.counts[i]) 词").font(
-                  .caption
-                ).foregroundStyle(.secondary)
-              }
-              Spacer()
-              if i == m.book { Image(systemName: "checkmark.circle.fill") }
-            }.frame(minHeight: 44)
-          }
-        }
-      }
+      DeckLibrary(tab: $tab)
     }.navigationTitle("词库")
   }
 }
@@ -164,7 +165,13 @@ struct History: View {
     }
     let peak = max(1, week.map { m.profile.days[$0]?.seen.count ?? 0 }.max() ?? 0)
     List {
+      Section {
+        ReviewOutlook(shelf: m.shelf, now: m.now, accent: jade) {
+          m.begin("review", ids: Array(m.shelf.reviews(at: Date()).prefix(m.batch)))
+        }
+      }
       Section("今天") {
+        LabeledContent("连续学习", value: "\(m.profile.streak(at: m.now)) 天")
         LabeledContent("已学词数", value: String(m.day.seen.count))
         LabeledContent("答题次数", value: String(m.day.attempts))
         LabeledContent("正确率", value: m.day.accuracy)
@@ -213,6 +220,15 @@ struct Preferences: View {
           ForEach([3, 5, 10], id: \.self) { Text("\($0) 词").tag($0) }
         }
         Picker(
+          "答错后重练",
+          selection: Binding(
+            get: { m.profile.retryMinutes ?? 10 },
+            set: { value in m.change { $0.retryMinutes = value } }
+          )
+        ) {
+          ForEach([5, 10, 20, 30], id: \.self) { Text("\($0) 分钟").tag($0) }
+        }
+        Picker(
           "复习节奏",
           selection: Binding(
             get: { m.profile.pace ?? .standard }, set: { v in m.change { $0.pace = v } })
@@ -227,14 +243,25 @@ struct Preferences: View {
         Text("浅色").tag(1)
         Text("深色").tag(2)
       }
+      ReminderSettings()
       Toggle("在多任务预览中模糊内容", isOn: $hidePreview)
       Section {
         Button("导出学习记录") { exporting = true }
-        Button("恢复学习记录") { importing = true }
+        Button("从 Mac 或 iPhone 恢复备份") { importing = true }
+        if FileManager.default.fileExists(atPath: Study.recovery.path) {
+          Button("恢复上次替换或删除前的记录") {
+            do { pending = try Profile.read(Study.recovery, counts: Study.counts) } catch {
+              m.message = error.localizedDescription
+            }
+          }
+        }
       } footer: {
         Text("学习数据保存在本机。卸载或更换签名之前，请导出到应用目录以外的位置。")
       }
-      LabeledContent("Moyu", value: "1.0.1")
+      LabeledContent(
+        "Moyu",
+        value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+          ?? "—")
     }.navigationTitle("我的")
       .fileExporter(
         isPresented: $exporting, document: Backup(m.profile), contentType: .json,
@@ -248,9 +275,7 @@ struct Preferences: View {
           let access = url.startAccessingSecurityScopedResource()
           defer { if access { url.stopAccessingSecurityScopedResource() } }
           let p = try Profile.read(url, counts: Study.counts)
-          guard p.custom.isEmpty,
-            p.shelves.allSatisfy({ $0.rounds.keys.allSatisfy { modes[$0] != nil } })
-          else { throw Failure.backup }
+
           pending = p
         } catch { m.message = error.localizedDescription }
       }
@@ -260,11 +285,13 @@ struct Preferences: View {
       ) {
         Button("取消", role: .cancel) { pending = nil }
         Button("恢复", role: .destructive) {
-          if let p = pending { Task { _ = await m.select(p.book, restore: p) } }
+          if let p = pending { Task { _ = await m.select(p.book, restore: p, protect: true) } }
           pending = nil
         }
       } message: {
-        Text("备份包含 \(pending?.days.count ?? 0) 天记录，确认后会覆盖本机进度。")
+        Text(
+          "备份包含 \(pending?.days.count ?? 0) 天记录、\(pending?.custom.count ?? 0) 本自定义词书。将替换本机数据，并保留最近一次操作前的副本，不自动合并。"
+        )
       }
   }
 }
@@ -297,7 +324,7 @@ extension View {
   }
 }
 
-private struct WordDetail: View {
+struct WordDetail: View {
   @Environment(Study.self) var m
   @Environment(\.scenePhase) var phase
   let id: Int
@@ -319,6 +346,7 @@ private struct WordDetail: View {
       }
       if let memory = m.shelf.memory[id] {
         Section("复习计划") {
+          Text(memory.explanation).font(.subheadline).foregroundStyle(.secondary)
           Text(
             memory.due <= Date()
               ? "已到复习时间" : memory.due.formatted(date: .abbreviated, time: .shortened))

@@ -1,5 +1,7 @@
 name: Moyu iOS
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   push:
     branches: [main, 'ios-*']
@@ -7,6 +9,8 @@ on:
     paths:
       - 'iOS/**'
       - 'Sources/Learning.swift'
+      - 'Sources/Exchange.swift'
+      - 'Sources/Review.swift'
       - 'Art/moyu.db'
       - '.github/workflows/ios.yml'
 permissions:
@@ -102,7 +106,8 @@ jobs:
           version="${GITHUB_REF_NAME#ios-v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           file="Moyu-iOS-$version-unsigned.ipa"
+          widget="Moyu-iOS-$version-widget-unsigned.ipa"
           cd dist
-          test -s "$file"
-          shasum -a 256 -c "$file.sha256"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "Moyu for iOS $version" --notes-file ../iOS/RELEASE.md "$file" "$file.sha256"
+          test -s "$file" && test -s "$widget"
+          shasum -a 256 -c "$file.sha256" "$widget.sha256"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "Moyu for iOS $version" --notes-file ../iOS/RELEASE.md "$file" "$file.sha256" "$widget" "$widget.sha256"

@@ -13,7 +13,7 @@ struct Practice: View {
         } else {
           VStack(spacing: 18) {
             HStack {
-              Text(books[m.book])
+              Text(m.books[m.book])
               Spacer()
               Text("\(m.round.index+1) / \(m.round.ids.count)").monospacedDigit()
                 .contentTransition(reduce ? .identity : .numericText())

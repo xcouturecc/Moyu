@@ -3,8 +3,9 @@ import SwiftUI
 
 let ocean = Color(red: 0.03, green: 0.41, blue: 0.37)
 let jade = Color(red: 0.16, green: 0.61, blue: 0.53)
-let books = Library.catalog.map { $0.1 }
+
 let modes = [
+  "listSearch": "查词练习", "review": "到期复习", "list2": "错词本", "list3": "收藏夹",
   "daily": "日常学习", "quiz": "选择题测试", "short": "摸鱼一分钟", "retry": "再练错词", "listWrong": "错词本",
   "listSaved": "收藏夹", "spell": "拼写练习", "listen": "听写练习",
 ]
@@ -12,13 +13,19 @@ let modes = [
 @Observable final class Study {
   static let file = URL.applicationSupportDirectory.appendingPathComponent("profile.json")
   // Index of the bundled, deduplicated word lists. Validate before using saved indices.
-  static let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
+  static let counts = Library.counts
   private let writer = DispatchQueue(label: "moyu.profile", qos: .userInitiated)
   private let lock = NSLock()
   @ObservationIgnored private var pendingSave: Profile?
   private(set) var words: [Word]
   var loading = false
-  private static func loadBook(_ index: Int) throws -> [Word] {
+  var books: [String] { profile.bookNames }
+  static var recovery: URL {
+    file.deletingLastPathComponent().appendingPathComponent("previous.json")
+  }
+  private static func loadBook(_ index: Int, in profile: Profile) throws -> [Word] {
+    let offset = index - counts.count
+    if profile.custom.indices.contains(offset) { return profile.custom[offset].words }
     guard counts.indices.contains(index),
       let db = Bundle.main.url(forResource: "moyu", withExtension: "db")
     else { throw Failure.database }
@@ -26,21 +33,41 @@ let modes = [
     guard list.count == counts[index] else { throw Failure.database }
     return list
   }
-  @MainActor func select(_ index: Int, restore: Profile? = nil) async -> Bool {
+  @MainActor func select(_ index: Int, restore: Profile? = nil, protect: Bool = false) async -> Bool
+  {
     guard !loading else { return false }
-    if index == book {
-      if let restore { return commit(restore) }
-      return true
-    }
+    if index == book && restore == nil { return true }
     loading = true
     defer { loading = false }
+    let previous = profile
+    var next = restore ?? previous
+    next.book = index
+    let snapshot = next
     do {
-      let list = try await Task.detached(priority: .userInitiated) { try Study.loadBook(index) }
-        .value
-      var next = restore ?? profile
-      next.book = index
+      let list = try await Task.detached(priority: .userInitiated) {
+        try Study.loadBook(index, in: snapshot)
+      }.value
+      guard previous == profile else { throw Failure.backup }
+      if restore != nil {
+        try await withCheckedThrowingContinuation {
+          (continuation: CheckedContinuation<Void, Error>) in
+          writer.async {
+            do {
+              if protect {
+                try JSONEncoder().encode(previous).write(to: Study.recovery, options: .atomic)
+              }
+              try JSONEncoder().encode(snapshot).write(to: Study.file, options: .atomic)
+              continuation.resume()
+            } catch { continuation.resume(throwing: error) }
+          }
+        }
+        profile = next
+      } else {
+        commit(next)
+      }
       words = list
-      return commit(next)
+      now = Date()
+      return true
     } catch {
       message = error.localizedDescription
       return false
@@ -63,7 +90,7 @@ let modes = [
     let saved =
       FileManager.default.fileExists(atPath: file.path)
       ? try Profile.read(file, counts: Self.counts) : Profile()
-    words = try Self.loadBook(saved.book)
+    words = try Self.loadBook(saved.book, in: saved)
     profile = saved
   }
   var book: Int { profile.book }
@@ -78,24 +105,18 @@ let modes = [
   var today: Date { Calendar.current.startOfDay(for: now) }
   var day: Day { profile.days[today] ?? Day() }
   var due: Int {
-    let date = now
-    return shelf.memory.values.reduce(into: 0) { if $1.due <= date { $0 += 1 } }
+    shelf.dueCount(at: now)
   }
   func readyCount(due: Int) -> Int {
     let fresh = min(max(0, goal - day.fresh), words.count - shelf.memory.count)
-    return min(batch, due + fresh)
+    return min(batch, due > 0 ? due : fresh)
   }
   @MainActor func refreshClock(home: Bool) async {
     while !Task.isCancelled {
       let date = Date()
       now = date
       guard let midnight = Calendar.current.dateInterval(of: .day, for: date)?.end else { return }
-      var wake = midnight
-      if home {
-        for item in shelf.memory.values where item.due > date && item.due < wake {
-          wake = item.due
-        }
-      }
+      let wake = home ? shelf.nextRefresh(after: date) : midnight
       do { try await Task.sleep(for: .seconds(max(0.1, wake.timeIntervalSinceNow))) } catch {
         return
       }
@@ -162,6 +183,16 @@ let modes = [
     }
     return ids
   }
+  func startExercise(_ key: String) {
+    guard !loading, !showing else { return }
+    now = Date()
+    switch key {
+    case "short": begin(key, ids: sprint)
+    case "spell", "listen", "quiz": begin(key, ids: randomGroup(), quiz: true)
+    case "daily": go()
+    default: break
+    }
+  }
   func go() {
     now = Date()
     if let key = shelf.unfinished.first {
@@ -169,7 +200,8 @@ let modes = [
       return
     }
     let ids = planned
-    begin("daily", ids: ids.isEmpty ? randomGroup() : ids)
+    let count = due
+    begin("daily", ids: count > 0 ? Array(ids.prefix(count)) : ids.isEmpty ? randomGroup() : ids)
   }
   var typing: Bool { shelf.active == "spell" || shelf.active == "listen" }
   func submit(_ text: String) {
@@ -184,7 +216,10 @@ let modes = [
   func pronounce(_ id: Int) {
     stopSpeech()
     let line = AVSpeechUtterance(string: words[id].en)
-    line.voice = AVSpeechSynthesisVoice(language: book >= 10 ? "ja-JP" : "en-US")
+    line.voice = AVSpeechSynthesisVoice(
+      language: (10...11).contains(book)
+        || words[id].en.unicodeScalars.contains(where: { (0x3040...0x30ff).contains($0.value) })
+        ? "ja-JP" : "en-US")
     if voice == nil { voice = AVSpeechSynthesizer() }
     voice?.speak(line)
   }

@@ -9,7 +9,7 @@
 <p align="center">Review three words from the Mac menu bar or practice with flashcards on iPhone.<br>
 12 offline decks · Spaced repetition · No account required</p>
 <p align="center">
-  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1"><strong>Get macOS 1.5.1</strong></a> ·
+  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2"><strong>Get macOS 1.5.2</strong></a> ·
   <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>iOS 1.0.1 unsigned IPA</strong></a>
 </p>
 
@@ -28,7 +28,7 @@
 
 | Platform | Requirements | Get Moyu |
 | --- | --- | --- |
-| macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.1) · [Release notes](RELEASE.md) |
+| macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2) · [Release notes](RELEASE.md) |
 | iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [Release notes](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** — Open the DMG and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
@@ -36,6 +36,12 @@
 **iPhone** — Download the unsigned IPA directly from GitHub Releases. Import it into your own signing tool without unzipping it, then sign and install it. The matching SHA-256 file is available on the release page.
 
 The interface is in Simplified Chinese. Progress stays on each device without automatic sync. Before re-signing or uninstalling, export your progress from 我的 and save it outside the app folder.
+
+## Development builds · Mac 1.5.3 and iPhone 1.0.3
+
+- Drag practice cards to reorder them. Search the active deck with ⌘F on Mac or 词库 → 本书查词 on iPhone. Filter by learning status and check the seven-day forecast in 足迹.
+- iPhone adds spelling, dictation, optional daily reminders and Shortcuts. The regular IPA needs a single signature. The widget IPA requires signing the app and its extension.
+- Import individual CSV, TSV, TXT or JSON decks. To move progress, export a full backup in 设置 on Mac or 我的 on iPhone and restore it on the other device. Restore replaces existing records. Export both devices first. iPhone keeps one recovery copy and Mac keeps prior records in the backup directory.
 
 ## iPhone · Review on the go
 

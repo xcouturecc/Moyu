@@ -12,21 +12,20 @@ struct Today: View {
         hero
         progress
         VStack(alignment: .leading, spacing: 12) {
-          Text("专项练习").font(.title3.bold())
+          HStack {
+            Text("专项练习").font(.title3.bold())
+            Spacer()
+            Text("长按拖动排序").font(.caption).foregroundStyle(.secondary)
+          }
           LazyVGrid(
             columns: Array(
               repeating: GridItem(.flexible(), spacing: 12),
               count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12
           ) {
-            tile("摸鱼一分钟", "随手练 3 词", "bolt.fill", jade) { m.begin("short", ids: m.sprint) }
-            tile("选择题", "看释义选单词", "square.grid.2x2.fill", .orange) {
-              m.begin("quiz", ids: m.randomGroup(), quiz: true)
-            }
-            tile("拼写练习", "看释义写单词", "keyboard", .blue) {
-              m.begin("spell", ids: m.randomGroup(), quiz: true)
-            }
-            tile("听写练习", "听发音写单词", "headphones", .purple) {
-              m.begin("listen", ids: m.randomGroup(), quiz: true)
+            OrderedExercises { item in
+              tile(item.title, item.hint, item.symbol, item.tone) {
+                m.startExercise(item.id)
+              }
             }
           }
         }
@@ -48,7 +47,7 @@ struct Today: View {
         } label: {
           HStack(spacing: 7) {
             Image(systemName: "book.closed")
-            Text(books[m.book]).font(.subheadline.weight(.medium)).lineLimit(1)
+            Text(m.books[m.book]).font(.subheadline.weight(.medium)).lineLimit(1)
             Image(systemName: "chevron.down").font(.caption2.bold())
           }.foregroundStyle(.primary)
         }.accessibilityHint("前往词库更换词书")
