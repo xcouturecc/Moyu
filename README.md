@@ -9,8 +9,8 @@
 <p align="center">Mac 菜单栏练 3 个词，iPhone 闪卡随手复习。<br>
 12 本离线词书 · 间隔复习 · 无需账号</p>
 <p align="center">
-  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2"><strong>下载 macOS 1.5.2</strong></a> ·
-  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>下载 iOS 1.0.1 IPA</strong></a>
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/v1.5.3/Moyu-1.5.3.dmg"><strong>下载 macOS 1.5.3</strong></a> ·
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-unsigned.ipa"><strong>下载 iOS 1.0.3 普通版 IPA</strong></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@
 
 | 平台 | 系统要求 | 获取方式 |
 | --- | --- | --- |
-| macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2) · [更新说明](RELEASE.md) |
-| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [未签名 IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [版本说明](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
+| macOS | macOS 14+，Apple Silicon 或 Intel | [正式版 DMG](https://github.com/xcouturecc/Moyu/releases/download/v1.5.3/Moyu-1.5.3.dmg) · [更新说明](RELEASE.md) |
+| iPhone | iOS 17+，原生玻璃控件需 iOS 26+ | [普通版 IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-unsigned.ipa) · [小组件版 IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-widget-unsigned.ipa) · [版本说明](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.3) · [iOS 源码](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** 打开 DMG，将 Moyu 拖入「应用程序」。当前采用临时签名，未经 Apple 公证，首次打开时系统可能拦截。
 
@@ -37,7 +37,7 @@
 
 两端分别保存学习进度，暂不自动同步。换签或卸载前，请先在 iPhone「我的」里导出学习记录，保存到应用目录之外。
 
-## 开发版 · Mac 1.5.3 与 iPhone 1.0.3
+## 本次更新 · Mac 1.5.3 与 iPhone 1.0.3
 
 - 拖动「今天」里的练习卡片调整顺序。Mac 按 ⌘F，iPhone 进入「词库 → 本书查词」，可筛选到期、未学、已学和待巩固的词。「足迹」展示本书未来七天的复习安排。
 - iPhone 新增拼写、听写、每日提醒和快捷指令。普通自签包无需签署扩展。带 `widget` 的包提供桌面快捷入口，需签署主应用和扩展。
@@ -45,13 +45,13 @@
 
 ## iPhone · 随手复习
 
-从「今天」开始一组闪卡或四选一练习，点「暂停」后可从原题继续。在「词库」查看当前词书的错词和收藏，在「足迹」查看近七天的学习量。
+从「今天」开始闪卡、选择题、拼写或听写练习，点「暂停」后可从原题继续。在「词库」查看当前词书的错词和收藏，在「足迹」查看近七天的学习量。
 
 <p align="center">
   <img src="docs/screenshots/ios/light.png" width="36%" alt="iPhone 浅色模式">
   <img src="docs/screenshots/ios/dark.png" width="36%" alt="iPhone 深色模式">
 </p>
-<p align="center"><sub>iOS 1.0.1 · 实际界面 · 浅色与深色模式</sub></p>
+<p align="center"><sub>iOS 1.0.3 · 实际界面 · 浅色与深色模式</sub></p>
 
 ## Mac · 工作间隙背词
 

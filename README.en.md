@@ -9,8 +9,8 @@
 <p align="center">Review three words from the Mac menu bar or practice with flashcards on iPhone.<br>
 12 offline decks · Spaced repetition · No account required</p>
 <p align="center">
-  <a href="https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2"><strong>Get macOS 1.5.2</strong></a> ·
-  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa"><strong>iOS 1.0.1 unsigned IPA</strong></a>
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/v1.5.3/Moyu-1.5.3.dmg"><strong>Get macOS 1.5.3</strong></a> ·
+  <a href="https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-unsigned.ipa"><strong>iOS 1.0.3 standard IPA</strong></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@
 
 | Platform | Requirements | Get Moyu |
 | --- | --- | --- |
-| macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/tag/v1.5.2) · [Release notes](RELEASE.md) |
-| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Unsigned IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.1/Moyu-iOS-1.0.1-unsigned.ipa) · [Release notes](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.1) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
+| macOS | macOS 14+, Apple Silicon or Intel | [Release DMG](https://github.com/xcouturecc/Moyu/releases/download/v1.5.3/Moyu-1.5.3.dmg) · [Release notes](RELEASE.md) |
+| iPhone | iOS 17+, native Liquid Glass on iOS 26+ | [Standard IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-unsigned.ipa) · [Widget IPA](https://github.com/xcouturecc/Moyu/releases/download/ios-v1.0.3/Moyu-iOS-1.0.3-widget-unsigned.ipa) · [Release notes](https://github.com/xcouturecc/Moyu/releases/tag/ios-v1.0.3) · [iOS source](https://github.com/xcouturecc/Moyu/tree/main/iOS) |
 
 **Mac** — Open the DMG and drag Moyu into Applications. The app is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
 
@@ -37,7 +37,7 @@
 
 The interface is in Simplified Chinese. Progress stays on each device without automatic sync. Before re-signing or uninstalling, export your progress from 我的 and save it outside the app folder.
 
-## Development builds · Mac 1.5.3 and iPhone 1.0.3
+## What's new · Mac 1.5.3 and iPhone 1.0.3
 
 - Drag practice cards to reorder them. Search the active deck with ⌘F on Mac or 词库 → 本书查词 on iPhone. Filter by learning status and check the seven-day forecast in 足迹.
 - iPhone adds spelling, dictation, optional daily reminders and Shortcuts. The regular IPA needs a single signature. The widget IPA requires signing the app and its extension.
@@ -45,13 +45,13 @@ The interface is in Simplified Chinese. Progress stays on each device without au
 
 ## iPhone · Review on the go
 
-Start flashcards or a multiple-choice quiz in 今天. Pause and return to the same word later. Find mistakes and favorites in 词库 and check the past seven days in 足迹.
+Start flashcards, a multiple-choice quiz, spelling or dictation in 今天. Pause and return to the same word later. Find mistakes and favorites in 词库 and check the past seven days in 足迹.
 
 <p align="center">
   <img src="docs/screenshots/ios/light.png" width="36%" alt="iPhone in light mode">
   <img src="docs/screenshots/ios/dark.png" width="36%" alt="iPhone in dark mode">
 </p>
-<p align="center"><sub>iOS 1.0.1 · App screenshots · Light and dark modes</sub></p>
+<p align="center"><sub>iOS 1.0.3 · App screenshots · Light and dark modes</sub></p>
 
 ## Mac · Study between tasks
 
