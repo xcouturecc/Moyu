@@ -3,22 +3,33 @@ import SwiftUI
 struct Today: View {
   @Environment(Study.self) var m
   @Environment(\.dynamicTypeSize) var typeSize
+  @Environment(\.accessibilityReduceMotion) var reduce
   @Binding var tab: Int
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         hero
-        let layout =
-          typeSize.isAccessibilitySize
-          ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-          tile("摸鱼一分钟", "随手练 3 词", "bolt.fill", jade) { m.begin("short", ids: m.sprint) }
-          tile("选择题", "看释义选单词", "square.grid.2x2.fill", .orange) {
-            m.begin("quiz", ids: m.randomGroup(), quiz: true)
+        progress
+        VStack(alignment: .leading, spacing: 12) {
+          Text("专项练习").font(.title3.bold())
+          LazyVGrid(
+            columns: Array(
+              repeating: GridItem(.flexible(), spacing: 12),
+              count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12
+          ) {
+            tile("摸鱼一分钟", "随手练 3 词", "bolt.fill", jade) { m.begin("short", ids: m.sprint) }
+            tile("选择题", "看释义选单词", "square.grid.2x2.fill", .orange) {
+              m.begin("quiz", ids: m.randomGroup(), quiz: true)
+            }
+            tile("拼写练习", "看释义写单词", "keyboard", .blue) {
+              m.begin("spell", ids: m.randomGroup(), quiz: true)
+            }
+            tile("听写练习", "听发音写单词", "headphones", .purple) {
+              m.begin("listen", ids: m.randomGroup(), quiz: true)
+            }
           }
         }
-        progress
         if m.shelf.unfinished.count > 1 {
           Menu("切换未完成的练习") {
             ForEach(m.shelf.unfinished, id: \.self) { key in
@@ -50,12 +61,18 @@ struct Today: View {
     let ready = m.readyCount(due: due)
     return VStack(alignment: .leading, spacing: 9) {
       Label("到期 \(due) 词", systemImage: "clock").font(.subheadline.weight(.medium))
-      Text(key != nil ? "接着上次学" : ready > 0 ? "练习 \(ready) 个词" : m.goal == 0 ? "新词已暂停" : "今日计划完成")
-        .font(.title.bold())
+      Text(
+        key != nil
+          ? "接着上次学"
+          : due > 0
+            ? "复习 \(min(due, m.batch)) 个词"
+            : ready > 0 ? "学习 \(ready) 个新词" : m.goal == 0 ? "新词已暂停" : "今日计划完成"
+      )
+      .font(.title.bold())
       if let key, let round = m.shelf.rounds[key] {
         Text((modes[key] ?? "练习") + " · 剩余 \(round.ids.count-round.index) 词").font(.subheadline)
       } else {
-        Text(ready > 0 ? "先复习，再学新词" : "也可以自由练习").font(.subheadline)
+        Text(due > 0 ? "本组共 \(ready) 词，优先复习" : ready > 0 ? "每天积累一点" : "也可以自由练习").font(.subheadline)
       }
       Spacer(minLength: 56)
       Button {
@@ -95,23 +112,31 @@ struct Today: View {
           .font(.subheadline).frame(minHeight: 44)
         }
       }
-      HStack(spacing: 24) {
+      let summaryLayout =
+        typeSize.isAccessibilitySize
+        ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 24))
+      summaryLayout {
         ZStack {
-          Circle().stroke(count == 0 ? Color.secondary.opacity(0.13) : .orange, lineWidth: 8)
-          Circle().trim(from: 0, to: min(1, CGFloat(fresh) / CGFloat(max(count, 1)))).stroke(
+          Circle().stroke(Color.secondary.opacity(0.13), lineWidth: 8)
+          Circle().trim(
+            from: 0, to: m.goal == 0 ? 0 : min(1, CGFloat(fresh) / CGFloat(max(m.goal, 1)))
+          ).stroke(
             jade, style: StrokeStyle(lineWidth: 8, lineCap: .round)
           ).rotationEffect(.degrees(-90))
           VStack(spacing: 1) {
-            Text("\(count)").font(.title.bold()).monospacedDigit().minimumScaleFactor(0.6)
-            Text("已学词数").font(.caption)
+            Text(m.goal == 0 ? "—" : "\(min(100, fresh * 100 / max(1, m.goal)))%")
+              .font(.title3.bold()).monospacedDigit().minimumScaleFactor(0.65)
+              .contentTransition(reduce ? .identity : .numericText())
+            Text("新词目标").font(.caption)
           }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }.frame(width: 84, height: 84)
         VStack(spacing: 12) {
           LabeledContent("新词", value: m.goal == 0 ? "已暂停" : "\(fresh) / \(m.goal) 词")
-          if m.goal > 0 { ProgressView(value: min(1, Double(fresh) / Double(m.goal))) }
+          LabeledContent("已学", value: "\(count) 词")
           LabeledContent("复习", value: "\(max(0,count-fresh)) 词")
         }.font(.subheadline.monospacedDigit())
       }.padding(.bottom, 8)
+        .animation(reduce ? nil : .smooth(duration: 0.32), value: fresh)
     }.padding(.horizontal, 20).padding(.vertical, 12)
       .background(
         Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26))
@@ -132,6 +157,17 @@ struct Today: View {
       }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(
           Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24))
-    }.buttonStyle(.plain)
+    }.buttonStyle(PracticeTileStyle(reduce: reduce))
+  }
+}
+
+private struct PracticeTileStyle: ButtonStyle {
+  let reduce: Bool
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.foregroundStyle(.primary)
+      .scaleEffect(configuration.isPressed && !reduce ? 0.965 : 1)
+      .opacity(configuration.isPressed ? 0.8 : 1)
+      .animation(
+        reduce ? nil : .spring(duration: 0.24, bounce: 0.22), value: configuration.isPressed)
   }
 }

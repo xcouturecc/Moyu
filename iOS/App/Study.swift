@@ -6,7 +6,7 @@ let jade = Color(red: 0.16, green: 0.61, blue: 0.53)
 let books = Library.catalog.map { $0.1 }
 let modes = [
   "daily": "日常学习", "quiz": "选择题测试", "short": "摸鱼一分钟", "retry": "再练错词", "listWrong": "错词本",
-  "listSaved": "收藏夹",
+  "listSaved": "收藏夹", "spell": "拼写练习", "listen": "听写练习",
 ]
 
 @Observable final class Study {
@@ -96,8 +96,9 @@ let modes = [
           wake = item.due
         }
       }
-      do { try await Task.sleep(for: .seconds(max(0.1, wake.timeIntervalSinceNow))) }
-      catch { return }
+      do { try await Task.sleep(for: .seconds(max(0.1, wake.timeIntervalSinceNow))) } catch {
+        return
+      }
     }
   }
   var sprint: [Int] { shelf.sprint(count: words.count, allowance: goal - day.fresh, now: now) }
@@ -117,10 +118,12 @@ let modes = [
     }
     guard enqueue else { return true }
     writer.async { [self] in
-      guard let p = lock.withLock({ () -> Profile? in
-        defer { pendingSave = nil }
-        return pendingSave
-      }) else { return }
+      guard
+        let p = lock.withLock({ () -> Profile? in
+          defer { pendingSave = nil }
+          return pendingSave
+        })
+      else { return }
       do { try JSONEncoder().encode(p).write(to: Study.file, options: .atomic) } catch {
         DispatchQueue.main.async { [weak self] in self?.message = "进度未写入磁盘，请检查可用空间并导出备份。" }
       }
@@ -168,15 +171,24 @@ let modes = [
     let ids = planned
     begin("daily", ids: ids.isEmpty ? randomGroup() : ids)
   }
+  var typing: Bool { shelf.active == "spell" || shelf.active == "listen" }
+  func submit(_ text: String) {
+    guard typing, remaining > 0, round.pick == nil else { return }
+    let result = words[current].accepts(text)
+    answer(result, pick: result ? current : -1, typed: text)
+  }
   func read() {
     guard remaining > 0 else { return }
+    pronounce(current)
+  }
+  func pronounce(_ id: Int) {
     stopSpeech()
-    let line = AVSpeechUtterance(string: words[current].en)
+    let line = AVSpeechUtterance(string: words[id].en)
     line.voice = AVSpeechSynthesisVoice(language: book >= 10 ? "ja-JP" : "en-US")
     if voice == nil { voice = AVSpeechSynthesizer() }
     voice?.speak(line)
   }
-  func answer(_ good: Bool, pick: Int? = nil) {
+  func answer(_ good: Bool, pick: Int? = nil, typed: String? = nil) {
     guard remaining > 0, round.pick == nil, round.quiz ? pick != nil : round.revealed else {
       return
     }
@@ -186,6 +198,7 @@ let modes = [
     var r = round
     next.record(current, ok: good, now: now)
     if !good { r.missed.append(current) }
+    r.answer = typed
     r.pick = pick
     if pick == nil {
       r.index += 1
@@ -198,6 +211,7 @@ let modes = [
     guard remaining > 0, round.quiz, round.pick != nil else { return }
     var r = round
     r.index += 1
+    r.answer = nil
     r.pick = nil
     r.revealed = false
     save(r)

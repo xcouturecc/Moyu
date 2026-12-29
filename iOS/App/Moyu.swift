@@ -45,7 +45,8 @@ struct Root: View {
   var body: some View {
     TabView(selection: $tab) {
       NavigationStack { Today(tab: $tab) }.tabItem { Label("今天", systemImage: "sun.max") }.tag(0)
-      NavigationStack { Books(tab: $tab) }.tabItem { Label("词库", systemImage: "book") }.tag(1)
+      NavigationStack { Books(tab: $tab) }.id(m.book).tabItem { Label("词库", systemImage: "book") }
+        .tag(1)
       NavigationStack { History() }.tabItem { Label("足迹", systemImage: "chart.bar") }.tag(2)
       NavigationStack { Preferences(m: m) }.tabItem {
         Label("我的", systemImage: "slider.horizontal.3")
@@ -57,7 +58,9 @@ struct Root: View {
       guard !clockKey.isEmpty else { return }
       await m.refreshClock(home: tab == 0)
     }
-    .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+    ) {
       _ in clockChange += 1
     }
     .disabled(m.loading)
@@ -125,9 +128,13 @@ struct SavedWords: View {
     List {
       if !ids.isEmpty { Button("练习这组词") { m.begin(wrong ? "listWrong" : "listSaved", ids: ids) } }
       ForEach(ids, id: \.self) { i in
-        VStack(alignment: .leading, spacing: 6) {
-          Text(m.words[i].en).font(.headline)
-          Text(m.words[i].zh).foregroundStyle(.secondary)
+        NavigationLink {
+          WordDetail(id: i)
+        } label: {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(words[i].en).font(.headline)
+            Text(words[i].zh).foregroundStyle(.secondary)
+          }
         }.swipeActions {
           Button("移出", role: .destructive) {
             m.change { p in
@@ -287,5 +294,49 @@ extension View {
         self.buttonStyle(.bordered).buttonBorderShape(.capsule)
       }
     }
+  }
+}
+
+private struct WordDetail: View {
+  @Environment(Study.self) var m
+  @Environment(\.scenePhase) var phase
+  let id: Int
+  var body: some View {
+    let word = m.words[id]
+    let saved = m.shelf.saved.contains(id)
+    List {
+      Section {
+        Text(word.en).font(.system(.largeTitle, design: .serif)).textSelection(.enabled)
+        if !word.phon.isEmpty { Text(word.phon).foregroundStyle(.secondary) }
+        Button("朗读", systemImage: "speaker.wave.2") { m.pronounce(id) }
+      }
+      Section("释义") { Text(word.zh).textSelection(.enabled) }
+      if !word.sample.isEmpty {
+        Section("例句") {
+          Text(word.sample).textSelection(.enabled)
+          if !word.translation.isEmpty { Text(word.translation).foregroundStyle(.secondary) }
+        }
+      }
+      if let memory = m.shelf.memory[id] {
+        Section("复习计划") {
+          Text(
+            memory.due <= Date()
+              ? "已到复习时间" : memory.due.formatted(date: .abbreviated, time: .shortened))
+        }
+      }
+    }.navigationTitle("单词详情").navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        Button(saved ? "取消收藏" : "收藏", systemImage: saved ? "star.fill" : "star") {
+          m.change { profile in
+            if saved {
+              profile.shelves[profile.book].saved.remove(id)
+            } else {
+              profile.shelves[profile.book].saved.insert(id)
+            }
+          }
+        }
+      }
+      .onDisappear { m.stopSpeech(release: true) }
+      .onChange(of: phase) { _, state in if state != .active { m.stopSpeech(release: true) } }
   }
 }
