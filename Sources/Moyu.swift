@@ -30,13 +30,23 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }.menuBarExtraStyle(.window)
   }
 }
+struct TilePress: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) var reduce
+  func makeBody(configuration c: Configuration) -> some View {
+    c.label.scaleEffect(!reduce && c.isPressed ? 0.97 : 1)
+      .opacity(c.isPressed ? 0.8 : 1)
+      .animation(reduce ? nil : .spring(duration: 0.2, bounce: 0.18), value: c.isPressed)
+  }
+}
 struct ActionStyle: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) var reduce
   var filled = true
   func makeBody(configuration c: Configuration) -> some View {
     c.label.font(.system(size: 15, weight: .semibold)).padding(.horizontal, 20)
       .frame(minHeight: 45).foregroundStyle(filled ? Color.white : Color.primary)
       .background(filled ? teal : mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
-      .opacity(c.isPressed ? 0.7 : 1).scaleEffect(c.isPressed ? 0.98 : 1)
+      .opacity(c.isPressed ? 0.7 : 1).scaleEffect(!reduce && c.isPressed ? 0.98 : 1)
+      .animation(reduce ? nil : .smooth(duration: 0.18), value: c.isPressed)
   }
 }
 struct Art: View {
@@ -77,18 +87,25 @@ struct Main: View {
   var due: Int { shelf.dueCount(at: now) }
   var routine: [Int] {
     let ready = planned
-    if due > 0 { return Array(ready.prefix(due)) }
+    let reviews = due
+    if reviews > 0 { return Array(ready.prefix(reviews)) }
     return ready
   }
-  var taskName: String {
+  func groupSize(reviews: Int) -> Int {
+    return min(
+      batch,
+      reviews > 0 ? reviews : min(max(0, goal - stats.fresh), words.count - shelf.memory.count))
+  }
+  func taskName(due: Int, readyCount: Int) -> String {
     if resume { return "接着上次学" }
     if due > 0 { return "复习 \(min(due,batch)) 个词" }
     if goal == 0 { return "新词计划已暂停" }
-    return planned.isEmpty ? "今日计划完成" : "学习 \(planned.count) 个新词"
+    return readyCount == 0 ? "今日计划完成" : "学习 \(readyCount) 个新词"
   }
   func title(_ key: String) -> String {
     [
       "daily": "日常学习", "short": "摸鱼一分钟", "quiz": "选择题", "list2": "错词本", "list3": "收藏夹",
+      "listWrong": "错词本", "listSaved": "收藏夹", "listSearch": "查词练习", "review": "到期复习",
       "retry": "再练错词", "spell": "拼写练习", "listen": "听写练习",
     ][key] ?? "练习"
   }
@@ -104,12 +121,13 @@ struct Main: View {
   }
   func quick(_ small: Bool) {
     now = Date()
-    if sprint.isEmpty {
+    let ids = sprint
+    if ids.isEmpty {
       freeMini = small
       offerFree = true
       return
     }
-    start("short", sprint)
+    start("short", ids)
     mini = small
     strip = false
   }
@@ -183,6 +201,9 @@ struct Main: View {
   @State private var active = true
   @State private var now = Date()
   @State private var filter = ""
+  @State private var browsing = false
+  @State private var scope: WordScope = .all
+  @Namespace private var selection
   var books: [String] { builtIn.names + profile.custom.map { $0.name } }
   var book: Int { profile.book }
   var words: [Word] {
@@ -215,6 +236,8 @@ struct Main: View {
     speech?.stopSpeaking(at: .immediate)
     now = Date()
     filter = ""
+    browsing = false
+    scope = .all
     typed = ""
     page = p
     if p != 6 {
@@ -233,7 +256,8 @@ struct Main: View {
     if let key = shelf.unfinished.first {
       enter(key)
     } else {
-      start("daily", routine.isEmpty ? Array(words.indices.shuffled().prefix(batch)) : routine)
+      let ids = routine
+      start("daily", ids.isEmpty ? Array(words.indices.shuffled().prefix(batch)) : ids)
     }
   }
   func next() {
@@ -287,7 +311,8 @@ struct Main: View {
       }
       .sheet(item: $detail) { info in
         WordSheet(
-          info: info, play: { pronounce(info.word) }, stop: { speech?.stopSpeaking(at: .immediate) })
+          info: info, play: { pronounce(info.word) }, stop: { speech?.stopSpeaking(at: .immediate) }
+        )
       }
       .onChange(of: desktop.privateMode) { _, v in
         if v {
@@ -355,6 +380,16 @@ struct Main: View {
               Text(page == 7 ? "本轮完成" : "学习   /   " + pages[page]).foregroundStyle(.secondary)
             }
             Spacer()
+            if !mini && page != 6 {
+              Button {
+                navigate(1)
+                browsing = true
+              } label: {
+                Label("查词", systemImage: "magnifyingglass").foregroundStyle(.primary)
+              }
+              .utilityAction().keyboardShortcut("f", modifiers: .command).help("在当前词书中查找单词 ⌘F")
+              Divider().frame(height: 14).padding(.horizontal, 5)
+            }
             if mini && !round.quiz {
               Button(strip ? "固定展开" : "极简") {
                 strip.toggle()
@@ -411,15 +446,27 @@ struct Main: View {
     }
     .onReceive(
       NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-    ) { _ in active = true; now = Date() }
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) {
+    ) { _ in
+      active = true
+      now = Date()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification))
+    {
       _ in active = false
     }
-    .task(id: active) {
-      guard active else { return }
+    .task(
+      id: active && [0, 1, 4].contains(page) ? [page, book, stats.attempts, browsing ? 1 : 0] : []
+    ) {
+      guard active, [0, 1, 4].contains(page) else { return }
       while !Task.isCancelled {
-        do { try await Task.sleep(for: .seconds(60), tolerance: .seconds(3)) }
-        catch { return }
+        let wake =
+          page == 1 && !browsing
+          ? profile.shelves.map { $0.nextRefresh(after: now) }.min()
+            ?? shelf.nextRefresh(after: now) : shelf.nextRefresh(after: now)
+        do {
+          try await Task.sleep(
+            for: .seconds(max(0.1, wake.timeIntervalSinceNow)), tolerance: .seconds(1))
+        } catch { return }
         now = Date()
       }
     }
@@ -445,12 +492,18 @@ struct Main: View {
             Text(pages[i])
             Spacer()
           }
-          .padding(13).background(page == i ? teal : .clear, in: RoundedRectangle(cornerRadius: 12))
+          .padding(13).background {
+            if page == i {
+              RoundedRectangle(cornerRadius: 12).fill(teal).matchedGeometryEffect(
+                id: "section", in: selection)
+            }
+          }
           .foregroundStyle(page == i ? Color.white : .primary).contentShape(Rectangle())
         }.buttonStyle(.plain)
       }
-    }.font(.system(size: 15)).padding(15).padding(.top, 33).frame(width: 182).background(
-      .regularMaterial)
+    }.animation(reduce ? nil : .smooth(duration: 0.22), value: page).font(.system(size: 15))
+      .padding(15).padding(.top, 33).frame(width: 182).background(
+        .regularMaterial)
   }
   func tile(
     _ label: String, _ hint: String, _ icon: String, _ color: Color, _ action: @escaping () -> Void
@@ -467,10 +520,12 @@ struct Main: View {
         Image(systemName: "chevron.right").foregroundStyle(.secondary)
       }.padding(20).background(.background, in: RoundedRectangle(cornerRadius: 18)).overlay(
         RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
-    }.buttonStyle(.plain)
+    }.buttonStyle(TilePress())
   }
   func home(narrow: Bool, short: Bool) -> some View {
-    VStack(alignment: .leading, spacing: short ? 10 : 18) {
+    let due = self.due
+    let readyCount = groupSize(reviews: due)
+    return VStack(alignment: .leading, spacing: short ? 10 : 18) {
       HStack {
         Text("今天").font(.largeTitle.bold())
         Spacer()
@@ -487,14 +542,15 @@ struct Main: View {
       }
       VStack(alignment: .leading, spacing: short ? 6 : 10) {
         Text("今日已学 \(total) 词   ·   本书到期 \(due) 词")
-        Text(taskName).font(.system(size: narrow || short ? 25 : 32, weight: .bold))
+        Text(taskName(due: due, readyCount: readyCount)).font(
+          .system(size: narrow || short ? 25 : 32, weight: .bold))
         if let key = shelf.unfinished.first, let r = shelf.rounds[key] {
           Text("\(title(key)) · 还剩 \(r.ids.count-r.index) 词")
         } else {
-          Text(planned.isEmpty ? "可以自由练习" : "本组 \(routine.count) 词 · 到期优先")
+          Text(readyCount == 0 ? "可以自由练习" : "本组 \(readyCount) 词 · 到期优先")
         }
         Button(action: go) {
-          Label(resume ? "继续学习" : planned.isEmpty ? "自由练习" : "开始学习", systemImage: "arrow.right")
+          Label(resume ? "继续学习" : readyCount == 0 ? "自由练习" : "开始学习", systemImage: "arrow.right")
             .frame(width: 120)
         }.buttonStyle(ActionStyle()).padding(.top, short ? 4 : 13)
       }.foregroundStyle(Color(red: 0.06, green: 0.24, blue: 0.22)).padding(
@@ -505,14 +561,9 @@ struct Main: View {
       )
       .background { Art() }.clipShape(RoundedRectangle(cornerRadius: 24))
       HStack(spacing: 10) {
-        if !narrow {
-          tile("摸鱼一分钟", sprint.isEmpty ? "自由练习" : "快速回忆 \(sprint.count) 个词", "bolt", mint) {
-            quick(false)
-          }.frame(minWidth: 220)
-        }
-        ForEach(
-          narrow ? ["short", "quiz", "spell", "listen"] : ["quiz", "spell", "listen"], id: \.self
-        ) { key in
+        OrderedExercises { item in
+          let key = item.id
+          let tone = item.tone
           Button {
             if key == "short" {
               quick(false)
@@ -520,21 +571,21 @@ struct Main: View {
               start(key, Array(words.indices.shuffled().prefix(batch)), true)
             }
           } label: {
-            VStack(spacing: 9) {
-              Image(
-                systemName: key == "short"
-                  ? "bolt"
-                  : key == "quiz"
-                    ? "list.clipboard" : key == "spell" ? "keyboard" : "headphones"
-              ).font(.title2).foregroundStyle(key == "quiz" ? orange : mint)
-              Text(title(key)).font(.headline)
-            }.frame(
-              minWidth: 74, idealWidth: 106, maxWidth: narrow ? .infinity : 116, minHeight: 86
-            ).background(
-              .background, in: RoundedRectangle(cornerRadius: 18)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
-          }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 6) {
+              HStack {
+                Image(systemName: item.symbol).font(.title3).foregroundStyle(tone)
+                  .frame(width: 31, height: 31).background(tone.opacity(0.13), in: Circle())
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+              }
+              Text(item.title).font(.headline).lineLimit(1)
+              if !short { Text(item.hint).font(.callout).foregroundStyle(.secondary) }
+            }.padding(.horizontal, narrow ? 12 : 16).padding(.vertical, short ? 10 : 14)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(.background, in: RoundedRectangle(cornerRadius: 18))
+              .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
+              .contentShape(Rectangle())
+          }.buttonStyle(TilePress()).help("拖动卡片调整顺序")
         }
       }
       HStack {
@@ -544,13 +595,17 @@ struct Main: View {
       }
       HStack(spacing: 35) {
         ZStack {
-          Circle().stroke(total == 0 ? Color.secondary.opacity(0.2) : orange, lineWidth: 8)
-          Circle().trim(from: 0, to: CGFloat(stats.fresh) / CGFloat(max(1, total))).stroke(
+          Circle().stroke(Color.secondary.opacity(0.15), lineWidth: 8)
+          Circle().trim(
+            from: 0, to: goal == 0 ? 0 : min(1, CGFloat(stats.fresh) / CGFloat(max(1, goal)))
+          ).stroke(
             mint, lineWidth: 8
           ).rotationEffect(.degrees(-90))
           VStack {
-            Text("\(total)").font(short ? .headline : .title.bold())
-            Text("已学词数").font(.caption)
+            Text(goal == 0 ? "—" : "\(min(100,stats.fresh * 100 / max(1,goal)))%")
+              .font(short ? .headline : .title2.bold()).monospacedDigit()
+              .contentTransition(reduce ? .identity : .numericText())
+            Text("新词目标").font(.caption)
           }
         }.frame(width: short ? 66 : 88, height: short ? 66 : 88).padding(5)
         VStack(spacing: 12) {
@@ -560,15 +615,21 @@ struct Main: View {
             Spacer()
             Text(goal == 0 ? "计划暂停" : "\(stats.fresh) / \(goal) 词")
           }
-          ProgressView(value: goal == 0 ? 0 : min(1, Double(stats.fresh) / Double(max(1, goal))))
-            .tint(mint)
+          Divider()
           HStack {
             Text("●").foregroundStyle(orange)
             Text("复习")
             Spacer()
-            Text("已练 \(total-stats.fresh) 词")
+            Text("已练 \(max(0,total-stats.fresh)) 词")
           }
         }
+      }.animation(reduce ? nil : .smooth(duration: 0.3), value: stats.fresh)
+      if !short {
+        HStack {
+          Label("连续学习 \(profile.streak(at: now)) 天", systemImage: "flame")
+          Spacer()
+          Text("今天已答 \(stats.attempts) 题 · 正确率 \(stats.accuracy)")
+        }.foregroundStyle(.secondary).monospacedDigit()
       }
     }
   }
@@ -594,8 +655,11 @@ struct Main: View {
             systemImage: shelf.saved.contains(current) ? "star.fill" : "star")
         }
         .buttonStyle(.plain)
+        .symbolEffect(
+          .bounce, options: .nonRepeating, value: reduce ? false : shelf.saved.contains(current))
       }
       ProgressView(value: Double(round.index + 1) / Double(round.ids.count)).tint(mint)
+        .animation(reduce ? nil : .smooth(duration: 0.25), value: round.index)
       Spacer(minLength: 2)
       if spelling {
         typingPractice.id(round.index)
@@ -684,8 +748,23 @@ struct Main: View {
   }
   var details: some View {
     VStack(alignment: .leading, spacing: 20) {
-      Text(pages[page]).font(.largeTitle.bold())
+      HStack {
+        Text(pages[page]).font(.largeTitle.bold())
+        Spacer()
+        if page == 1 {
+          Picker("浏览范围", selection: $browsing) {
+            Text("全部词书").tag(false)
+            Text("本书查词").tag(true)
+          }.labelsHidden().pickerStyle(.segmented).frame(width: 200)
+            .onChange(of: browsing) { _, _ in filter = "" }
+        }
+      }
       switch page {
+      case 1 where browsing:
+        BrowseWords(
+          words: words, shelf: shelf, now: now, batch: batch,
+          scope: $scope, saved: $profile.shelves[book].saved,
+          show: showWord, practice: { start("listSearch", $0) })
       case 1:
         HStack {
           Button {
@@ -758,6 +837,9 @@ struct Main: View {
             ActionStyle())
         }
       case 4:
+        ReviewOutlook(shelf: shelf, now: now, accent: mint) {
+          start("review", Array(shelf.reviews(at: Date()).prefix(batch)))
+        }.padding(16).background(.background, in: RoundedRectangle(cornerRadius: 20))
         Heatmap(today: today, days: profile.days)
         Text("近七天   ·   今日已学 \(total) 词").font(.title2)
         HStack(alignment: .bottom, spacing: 18) {
@@ -784,7 +866,7 @@ struct Main: View {
             HStack {
               Button("重新查看入门引导") { desktop.welcome = true }
               Spacer()
-              Text("Moyu 1.5.2").foregroundStyle(.secondary)
+              Text("Moyu 1.5.3").foregroundStyle(.secondary)
             }
             WorkSettings(desktop: desktop)
             Divider()
@@ -831,6 +913,7 @@ struct WordInfo: Identifiable {
   let memory: Memory?
 }
 struct WordSheet: View {
+  @State private var copied = false
   let info: WordInfo
   let play: () -> Void
   let stop: () -> Void
@@ -847,6 +930,13 @@ struct WordSheet: View {
         VStack(alignment: .leading, spacing: 14) {
           HStack {
             Text(w.en).font(.system(size: 36, weight: .medium, design: .serif))
+            Button {
+              NSPasteboard.general.clearContents()
+              NSPasteboard.general.setString(w.en, forType: .string)
+              copied = true
+            } label: {
+              Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            }.help(copied ? "已复制" : "复制单词")
             Button(action: play) { Image(systemName: "speaker.wave.2") }.help("朗读单词")
           }
           if !w.phon.isEmpty { Text(w.phon).foregroundStyle(.secondary) }
@@ -857,6 +947,7 @@ struct WordSheet: View {
         }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
       }
       if let m = info.memory {
+        Text(m.explanation).foregroundStyle(.secondary)
         Label(
           "下次复习  " + m.due.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
       } else {

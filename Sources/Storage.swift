@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 // Stable word indices in the bundled database are part of the profile format.
 final class BundledDecks {
   let names = Library.catalog.map { $0.1 }
-  let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
+  let counts = Library.counts
   var count: Int { names.count }
   var indices: Range<Int> { names.indices }
   private var cached: (index: Int, deck: Deck)?

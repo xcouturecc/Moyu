@@ -1,15 +1,12 @@
-## Moyu for macOS 1.5.2
+## Moyu for macOS 1.5.3
 
-- 主窗口和迷你窗可以拖动边缘缩放，并分别记住大小。极简模式可以调整宽度。
-- 改进小窗口下的首页和练习布局，修复放大时插画重影。
-- 首页插画改为静态显示，应用失去焦点后暂停界面定时刷新，减少后台 CPU 占用。
-- 按需加载内置词书和语音引擎，降低常驻内存占用。
+- 按 ⌘F 在当前词书里查单词、读音或释义。可以按学习状态筛选、收藏、复制或练习匹配结果。
+- 拖动首页四张练习卡片调整顺序。进度环显示每日新词目标完成率，暂停新词时显示横线。
+- 在足迹查看本书未来七天的复习量，点选日期查看数量，直接练习当前到期的词。单词详情显示复习阶段。
+- 首页按到期时间更新，窗口失去焦点后暂停计时。支持从 iPhone 1.0.3 手动迁移整库备份。
 
 ## English
 
-- Resize the main and mini windows independently. Each remembers its size. The compact strip also supports width adjustments.
-- Improved the dashboard and practice layouts in smaller windows and fixed illustration ghosting in larger ones.
-- A static dashboard illustration and fewer background refreshes reduce idle CPU use.
-- Built-in decks and the speech engine now load on demand to reduce memory use.
+Use ⌘F to search the active deck by word, pronunciation or meaning. Filter, save or practice matches. Drag exercise cards to reorder them. The dashboard shows daily goal progress and refreshes when reviews are due. Open History for a seven-day review forecast. Full backups can be transferred manually between this version and Moyu for iPhone 1.0.3.
 
 macOS 14+ · Apple Silicon / Intel · Ad hoc signed, not notarized · 未经 Apple 公证
