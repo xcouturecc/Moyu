@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore:
+      - 'README*.md'
+      - 'docs/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +13,8 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    # Both hosts build universal binaries. Use the other runner pool on a retry.
+    runs-on: ${{ github.run_attempt == 1 && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
