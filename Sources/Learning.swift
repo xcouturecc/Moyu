@@ -31,6 +31,8 @@ struct Deck: Codable, Equatable {
   var uid: UUID? = nil
 }
 enum Library {
+  // Word indices in both clients' saved profiles refer to the deduplicated bundled lists.
+  static let counts = [1982, 2514, 3297, 3514, 3963, 5341, 2643, 3887, 530, 562, 104, 3561]
   static let catalog = [
     ("CET6_2", "大学英语六级"), ("CET4_3", "大学英语四级"), ("IELTS_3", "雅思核心词汇"),
     ("KaoYan_3", "考研英语"), ("TOEFL_3", "托福"), ("GRE_3", "GRE"),
@@ -122,7 +124,9 @@ struct Shelf: Codable, Equatable {
     recent = [key] + unfinished.filter { $0 != key }
     active = key
   }
-  func dueCount(at date: Date) -> Int { memory.values.filter { $0.due <= date }.count }
+  func dueCount(at date: Date) -> Int {
+    memory.values.reduce(into: 0) { if $1.due <= date { $0 += 1 } }
+  }
   func reviews(at now: Date) -> [Int] {
     memory.filter { $0.value.due <= now }.sorted {
       let a = $0.value
@@ -253,7 +257,14 @@ struct Profile: Codable, Equatable {
       guard n >= 4, s.saved.allSatisfy(range.contains), s.wrong.allSatisfy(range.contains),
         s.memory.allSatisfy({ range.contains($0.key) && (-1...5).contains($0.value.step) })
       else { throw Failure.backup }
-      for r in s.rounds.values {
+      for (key, r) in s.rounds {
+        let writing = key == "listen" || key == "spell"
+        if writing && !r.quiz { throw Failure.backup }
+        if let pick = r.pick {
+          guard r.quiz, r.index < r.ids.count,
+            range.contains(pick) || (writing && pick == -1)
+          else { throw Failure.backup }
+        }
         guard !r.ids.isEmpty, (0...r.ids.count).contains(r.index), r.ids.allSatisfy(range.contains),
           r.missed.allSatisfy(range.contains), (0..<10000).contains(r.seed)
         else { throw Failure.backup }
@@ -309,5 +320,74 @@ enum Versions {
       }), v.compare(current, options: .numeric) == .orderedDescending
     else { return nil }
     return v
+  }
+}
+
+enum WordScope: String, CaseIterable {
+  case all = "全部"
+  case due = "到期"
+  case new = "未学"
+  case learned = "已学"
+  case difficult = "待巩固"
+}
+
+extension Shelf {
+  func matching(_ words: [Word], query: String, scope: WordScope, now: Date) -> [Int] {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let ids = scope == .due ? reviews(at: now) : Array(words.indices)
+    return ids.filter { i in
+      switch scope {
+      case .new: guard memory[i] == nil else { return false }
+      case .learned: guard memory[i] != nil else { return false }
+      case .difficult: guard memory[i]?.step == -1 else { return false }
+      default: break
+      }
+      let word = words[i]
+      return term.isEmpty || word.en.localizedCaseInsensitiveContains(term)
+        || word.zh.localizedCaseInsensitiveContains(term)
+        || word.phon.localizedCaseInsensitiveContains(term)
+    }
+  }
+
+  // A single pass over scheduled words. Overdue reviews belong to the first bucket.
+  func forecast(at date: Date, calendar: Calendar = .current) -> [Int] {
+    let start = calendar.startOfDay(for: date)
+    let ends = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    var buckets = Array(repeating: 0, count: 7)
+    for m in memory.values {
+      if let day = ends.firstIndex(where: { m.due < $0 }) { buckets[day] += 1 }
+    }
+    return buckets
+  }
+
+  func nextRefresh(after now: Date) -> Date {
+    var wake =
+      Calendar.current.dateInterval(of: .day, for: now)?.end ?? now.addingTimeInterval(3600)
+    for item in memory.values where item.due > now && item.due < wake { wake = item.due }
+    return wake
+  }
+}
+
+extension Memory {
+  var explanation: String {
+    step < 0 ? "上次没记住，安排短时重练" : "第 \(step + 1) 阶段 · 按答题时的复习节奏安排"
+  }
+}
+
+extension Profile {
+  var bookNames: [String] { Library.catalog.map { $0.1 } + custom.map { $0.name } }
+  func streak(at now: Date, calendar: Calendar = .current) -> Int {
+    var day = calendar.startOfDay(for: now)
+    if (days[day]?.attempts ?? 0) == 0 {
+      guard let yesterday = calendar.date(byAdding: .day, value: -1, to: day) else { return 0 }
+      day = yesterday
+    }
+    var count = 0
+    while (days[day]?.attempts ?? 0) > 0 {
+      count += 1
+      guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+      day = previous
+    }
+    return count
   }
 }

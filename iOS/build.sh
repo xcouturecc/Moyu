@@ -13,12 +13,20 @@ cmp Art/moyu.db "$app/moyu.db"
 test -f "$app/Assets.car"
 test ! -e "$app/embedded.mobileprovision"
 test ! -e "$app/_CodeSignature"
+widget="$app/PlugIns/MoyuWidget.appex"
+test -x "$widget/MoyuWidget"
+[[ "$(plutil -extract CFBundleShortVersionString raw "$widget/Info.plist")" == "$version" ]]
+[[ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Info.plist")" == moyu ]]
 stage="$(mktemp -d)"
 mkdir "$stage/Payload"
 ditto "$app" "$stage/Payload/Moyu.app"
-name="Moyu-iOS-$version-unsigned.ipa"
-(cd "$stage" && COPYFILE_DISABLE=1 zip -qry "$name" Payload)
-mv "$stage/$name" "$out/$name"
-cd "$out"
-unzip -tq "$name"
-shasum -a 256 "$name" > "$name.sha256"
+# Keep the single-target package for signers without extension support.
+package() {
+    local name="$1"
+    shift
+    (cd "$stage" && COPYFILE_DISABLE=1 zip -qry "$name" Payload "$@")
+    mv "$stage/$name" "$out/$name"
+    (cd "$out" && unzip -tq "$name" && shasum -a 256 "$name" > "$name.sha256")
+}
+package "Moyu-iOS-$version-unsigned.ipa" -x 'Payload/Moyu.app/PlugIns/*'
+package "Moyu-iOS-$version-widget-unsigned.ipa"

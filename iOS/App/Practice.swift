@@ -13,19 +13,22 @@ struct Practice: View {
         } else {
           VStack(spacing: 18) {
             HStack {
-              Text(books[m.book])
+              Text(m.books[m.book])
               Spacer()
-              Text("\(m.round.index+1) / \(m.round.ids.count)")
+              Text("\(m.round.index+1) / \(m.round.ids.count)").monospacedDigit()
+                .contentTransition(reduce ? .identity : .numericText())
+                .animation(reduce ? nil : .smooth(duration: 0.25), value: m.round.index)
             }.font(.subheadline).foregroundStyle(.secondary)
             ProgressView(value: Double(m.round.index + 1), total: Double(m.round.ids.count))
+              .animation(reduce ? nil : .smooth(duration: 0.28), value: m.round.index)
             ScrollView {
-              if m.round.quiz { quiz } else { flashcard }
-            }.id(m.round.index)
+              if m.typing { WritingCard() } else if m.round.quiz { quiz } else { flashcard }
+            }.id(m.shelf.active + String(m.round.index))
             controls
           }.padding(20)
         }
       }
-      .navigationTitle(m.remaining == 0 ? "本轮完成" : m.round.quiz ? "选择题" : "闪卡练习")
+      .navigationTitle(m.remaining == 0 ? "本轮完成" : modes[m.shelf.active] ?? "闪卡练习")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         if m.remaining > 0 {
@@ -39,15 +42,15 @@ struct Practice: View {
               } else {
                 m.change { $0.shelves[m.book].saved.insert(i) }
               }
-            }
+            }.symbolEffect(.bounce, options: .nonRepeating, value: reduce ? false : saved)
           }
         }
       }
     }
     .studyError(m)
-    .onDisappear { m.voice.stopSpeaking(at: .immediate) }
+    .onDisappear { m.stopSpeech(release: true) }
     .onChange(of: phase) { _, state in
-      if state != .active { m.voice.stopSpeaking(at: .immediate) }
+      if state != .active { m.stopSpeech(release: true) }
     }
     .previewPrivacy(phase)
   }
@@ -125,5 +128,69 @@ struct Practice: View {
       Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 40)
         .foregroundStyle(primary ? Color.white : Color.primary)
     }.glassAction(primary: primary)
+  }
+}
+
+private struct WritingCard: View {
+  @Environment(Study.self) var m
+  @Environment(\.accessibilityReduceMotion) var reduce
+  @State private var draft = ""
+  @FocusState private var focused: Bool
+  var body: some View {
+    let word = m.words[m.current]
+    let listening = m.shelf.active == "listen"
+    let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    VStack(spacing: 18) {
+      if listening {
+        Button {
+          m.read()
+        } label: {
+          Label("再听一次", systemImage: "speaker.wave.2.fill").font(.headline).padding(8)
+        }.glassAction(primary: false)
+      } else {
+        Text(word.zh).font(.title2.bold()).multilineTextAlignment(.center)
+      }
+      if let pick = m.round.pick {
+        let correct = pick == m.current
+        Label(
+          correct ? "回答正确" : "再记一次",
+          systemImage: correct ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill"
+        )
+        .foregroundStyle(correct ? jade : Color.orange).font(.headline)
+        if !correct, let answer = m.round.answer, !answer.isEmpty { Text("你的答案 · " + answer) }
+        Text(word.en).font(.system(.largeTitle, design: .serif)).textSelection(.enabled)
+        if listening { Text(word.zh) }
+        if !word.sample.isEmpty { Text(word.sample).foregroundStyle(.secondary) }
+        Button("朗读单词", systemImage: "speaker.wave.2") { m.read() }.frame(minHeight: 44)
+      } else {
+        TextField("输入单词", text: $draft)
+          .autocorrectionDisabled().textInputAutocapitalization(.never)
+          .multilineTextAlignment(.center).font(.title3).focused($focused)
+          .submitLabel(.done).onSubmit { if !empty { submit(draft) } }
+          .padding().background(.background, in: RoundedRectangle(cornerRadius: 16))
+        HStack {
+          Button("不会") { submit("") }.frame(minHeight: 44)
+          Spacer()
+          Button {
+            submit(draft)
+          } label: {
+            Text("核对答案").padding(.horizontal, 12).frame(minHeight: 40)
+          }
+          .glassAction().disabled(empty)
+        }
+      }
+    }.padding(20).frame(maxWidth: .infinity)
+      .background(
+        Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26)
+      )
+      .onAppear {
+        guard m.round.pick == nil else { return }
+        focused = true
+        if listening { m.read() }
+      }
+  }
+  func submit(_ answer: String) {
+    focused = false
+    withAnimation(reduce ? nil : .smooth(duration: 0.22)) { m.submit(answer) }
   }
 }
